@@ -18,19 +18,18 @@ header { position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; 
 header .pill { margin: 0 .5rem 0 0; }
 
 .pill { padding: .6rem 1.5rem; margin: 0 .7rem .7rem 0; border-radius: 3rem; background: #fff; font-weight: 600; white-space: nowrap;
-  box-shadow: 0 .2rem .8rem rgba(22,33,58,.08); transition: transform .25s var(--ease), background .25s, color .25s, box-shadow .25s; }
+  transition: transform .15s; }
 .pill.on { background: var(--ink); color: #fff; }
-.pill:focus { background: var(--signal); color: #fff; transform: scale(1.09); box-shadow: 0 .8rem 2rem rgba(35,70,201,.4); }
+.pill:focus { background: var(--signal); color: #fff; transform: scale(1.09); }
 
 main { min-height: 100vh; padding: 6.5rem 0 4rem; }
 h1.page { font-size: 3rem; margin: 0 3.5rem .5rem; }
 h2 { font-size: 1.7rem; margin: 0 3.5rem; }
 
 .hero { position: relative; height: 34rem; margin: -6.5rem 0 1rem; overflow: hidden; }
-.slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
+.slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
 .slide.on { opacity: 1; }
 .slide img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
-.slide.on img { animation: drift 10s linear forwards; }
 .shade { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
   background: linear-gradient(90deg, var(--studio) 18%, rgba(238,241,246,.75) 42%, rgba(238,241,246,0) 70%), linear-gradient(0deg, var(--studio), rgba(238,241,246,0) 35%); }
 .hero-text { position: absolute; left: 3.5rem; bottom: 2.5rem; width: 40rem; }
@@ -42,34 +41,34 @@ h2 { font-size: 1.7rem; margin: 0 3.5rem; }
 .dots i { width: .7rem; height: .5rem; margin-left: .5rem; border-radius: 1rem; background: #c9ced6; transition: width .4s var(--ease); }
 .dots i.on { width: 3rem; background: var(--bars); }
 
-.row { animation: rise .6s var(--ease) both; margin-bottom: .6rem; }
-.rail { display: flex; overflow: hidden; padding: 1.3rem 3.5rem 1.6rem; scroll-behavior: smooth; }
+.row { margin-bottom: .6rem; }
+.rail.pending { height: 23rem; }
+.rail.pending.channels { height: 14rem; }
+.rail { display: flex; overflow: hidden; padding: 1.3rem 3.5rem 1.6rem; }
 .grid { display: flex; flex-wrap: wrap; padding: 1.3rem 3.5rem; }
 
 .card { flex: 0 0 auto; width: 12rem; margin: 0 1.2rem 1rem 0; padding: 0; background: none; text-align: left; position: relative;
-  transition: transform .3s var(--ease); animation: pop .5s var(--ease) both; }
+  transition: transform .15s; }
 .card.channel { width: 16rem; }
 .grid .card { width: 11.4rem; }
 .grid .card.channel { width: 16.5rem; }
 .card:focus { transform: scale(1.14); z-index: 1; }
-.art { position: relative; display: block; padding-top: 150%; border-radius: 1rem; overflow: hidden; background: linear-gradient(135deg, #fff, #d5dbe6);
-  box-shadow: 0 .4rem 1.2rem rgba(22,33,58,.14); transition: box-shadow .3s; }
+.art { position: relative; display: block; padding-top: 150%; border-radius: 1rem; overflow: hidden; background: linear-gradient(135deg, #fff, #d5dbe6); }
 .channel .art { padding-top: 56%; background: linear-gradient(140deg, #24345c, var(--ink)); }
-.card:focus .art { box-shadow: 0 0 0 .3rem #fff, 0 0 0 .55rem var(--signal), 0 1.5rem 2.5rem rgba(22,33,58,.35); }
-.art img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
-.art img.ok { opacity: 1; }
+.card:focus .art { box-shadow: 0 0 0 .3rem #fff, 0 0 0 .55rem var(--signal); }
+.art img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .channel .art img { object-fit: contain; padding: 1rem; }
-.channel .art::after { content: ""; position: absolute; top: .6rem; right: .6rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--onair); animation: blink 1.6s infinite; }
+.channel .art::after { content: ""; position: absolute; top: .6rem; right: .6rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--onair); }
 .card:focus .art::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: .4rem; background: var(--bars); z-index: 1; }
 .name { display: block; margin-top: .7rem; font-weight: 600; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .skeleton { flex: 0 0 auto; width: 12rem; height: 18rem; margin-right: 1.2rem; border-radius: 1rem;
-  background: linear-gradient(100deg, #dfe4ec 30%, #fff 50%, #dfe4ec 70%); background-size: 300% 100%; animation: shimmer 1.3s linear infinite; }
+  background: linear-gradient(100deg, #dfe4ec 30%, #fff 50%, #dfe4ec 70%); background-size: 300% 100%; }
 .notice { margin: 4rem 3.5rem; }
 
-.overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 3; overflow: auto; background: var(--studio); padding-bottom: 4rem; animation: slide-up .45s var(--ease) both; }
+.overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 3; overflow: auto; background: var(--studio); padding-bottom: 4rem; animation: fade .2s both; }
 .backdrop { position: absolute; top: 0; left: 0; width: 100%; height: 36rem; overflow: hidden; }
-.backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; animation: drift 14s ease-out forwards; }
+.backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
 .detail { position: relative; display: flex; align-items: flex-end; min-height: 34rem; padding: 3.5rem 3.5rem 1rem; }
 .detail > .art { flex: 0 0 auto; width: 17rem; padding-top: 25.5rem; margin-right: 3rem; animation: rise .6s .1s var(--ease) both; }
 .detail.channel > .art { width: 24rem; padding-top: 13.5rem; }
@@ -92,9 +91,5 @@ input { width: 34rem; margin: 0 3.5rem; padding: .9rem 1.8rem; border-radius: 3r
 input:focus { width: 46rem; box-shadow: 0 0 0 .35rem var(--signal); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(2rem); } }
-@keyframes pop { from { opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
-@keyframes slide-up { from { opacity: 0; transform: translateY(6rem); } }
-@keyframes drift { from { transform: scale(1.01); } to { transform: scale(1.09); } }
-@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes blink { 50% { opacity: .35; } }

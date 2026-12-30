@@ -9,7 +9,7 @@
   var RECENT = "tv:recentes";
   var MY_LIST = "tv:lista";
   var heroTimer = 0;
-  var $ = function (id) { return document.getElementById(id); };
+  var byId = function (id) { return document.getElementById(id); };
   var tab = "home";
   var lastFocus = null;
   var playing = null;
@@ -42,7 +42,6 @@
   function picture(url, lazy) {
     var image = el("img");
     image.alt = "";
-    image.onload = function () { image.className = "ok"; };
     image.onerror = function () { image.remove(); };
     image.setAttribute(lazy ? "data-src" : "src", url);
     return image;
@@ -55,9 +54,8 @@
     }
     return box;
   }
-  function tile(card, index) {
+  function tile(card) {
     var node = button("card " + card.kind, "", function () { openDetail(card.id); });
-    node.style.animationDelay = Math.min(index || 0, 8) * 60 + "ms";
     node.appendChild(art(card, true));
     node.appendChild(el("span", "name", card.name));
     return node;
@@ -80,12 +78,22 @@
     });
     return node;
   }
+  // Os cartões de cada fileira só são criados quando ela se aproxima da tela.
+  var rowObserver = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      rowObserver.unobserve(entry.target);
+      entry.target.className = "rail";
+      entry.target.cards.forEach(function (card) { entry.target.appendChild(tile(card)); });
+    });
+  }, { rootMargin: "700px 0px" });
   function row(title, cards) {
     var section = el("section", "row");
-    var rail = el("div", "rail");
+    var rail = el("div", "rail pending" + (cards[0] && cards[0].kind === "channel" ? " channels" : ""));
+    rail.cards = cards;
     section.appendChild(el("h2", "", title));
-    cards.forEach(function (card, index) { rail.appendChild(tile(card, index)); });
     section.appendChild(rail);
+    rowObserver.observe(rail);
     return section;
   }
   function hero(items) {
@@ -98,16 +106,21 @@
     var current = 0;
     var slides = items.map(function (item) {
       var slide = el("div", "slide");
-      slide.appendChild(picture(item.backdrop || item.poster));
+      slide.appendChild(picture(item.backdrop || item.poster, true));
       box.appendChild(slide);
       dots.appendChild(el("i"));
       return slide;
     });
     function select(index) {
       current = index;
-      slides.forEach(function (slide, i) {
-        slide.className = "slide" + (i === index ? " on" : "");
-        dots.children[i].className = i === index ? "on" : "";
+      // Carrega só a imagem atual e a próxima.
+      [index, (index + 1) % slides.length].forEach(function (position) {
+        var image = slides[position].firstChild;
+        if (image && !image.getAttribute("src")) image.src = image.getAttribute("data-src");
+      });
+      slides.forEach(function (slide, position) {
+        slide.className = "slide" + (position === index ? " on" : "");
+        dots.children[position].className = position === index ? "on" : "";
       });
       title.textContent = items[index].name;
       overview.textContent = items[index].overview || items[index].category;
@@ -125,7 +138,7 @@
     box.appendChild(dots);
     select(0);
     heroTimer = setInterval(function () {
-      if ($("detail").hidden && !playing) {
+      if (byId("detail").hidden && !playing) {
         actions.lastChild.textContent = "+ Minha lista";
         select((current + 1) % items.length);
       }
@@ -134,7 +147,7 @@
   }
   function loading(box) {
     var rail = el("div", "rail");
-    for (var i = 0; i < 8; i++) rail.appendChild(el("div", "skeleton"));
+    for (var count = 0; count < 8; count++) rail.appendChild(el("div", "skeleton"));
     box.appendChild(rail);
   }
   function get(path, done) {
@@ -142,7 +155,7 @@
       if (!response.ok) throw new Error(response.status);
       return response.json();
     }).then(done).catch(function () {
-      var box = $("main");
+      var box = byId("main");
       box.textContent = "";
       box.appendChild(el("h2", "", "Não foi possível carregar."));
       box.appendChild(button("pill", "Tentar de novo", function () { show(tab); }));
@@ -152,7 +165,7 @@
   function show(name) {
     tab = name;
     var current = ++request;
-    var box = $("main");
+    var box = byId("main");
     box.textContent = "";
     clearInterval(heroTimer);
     window.scrollTo(0, 0);
@@ -160,7 +173,7 @@
       node.className = "pill" + (node.getAttribute("data-tab") === name ? " on" : "");
     });
     if (name === "search") return showSearch(box);
-    if (name !== "home") box.appendChild(el("h1", "page", TABS.filter(function (t) { return t[0] === name; })[0][1]));
+    if (name !== "home") box.appendChild(el("h1", "page", TABS.filter(function (entry) { return entry[0] === name; })[0][1]));
     if (name !== "home") return showGrid(box, name, "");
     loading(box);
     get("/api/home", function (home) {
@@ -199,7 +212,7 @@
           chips.querySelector(".on").focus();
         }
         var start = grid.children.length;
-        page.items.forEach(function (card, index) { grid.appendChild(tile(card, index)); });
+        page.items.forEach(function (card) { grid.appendChild(tile(card)); });
         count += page.items.length;
         more.hidden = count >= page.total;
         if (!first && grid.children[start]) grid.children[start].focus();
@@ -231,7 +244,7 @@
           if (current !== request || !page.items.length) return;
           section.appendChild(el("h2", "", pair[1]));
           var grid = el("div", "grid");
-          page.items.forEach(function (card, index) { grid.appendChild(tile(card, index)); });
+          page.items.forEach(function (card) { grid.appendChild(tile(card)); });
           section.appendChild(grid);
         });
       });
@@ -241,7 +254,7 @@
 
   function openDetail(id) {
     lastFocus = document.activeElement;
-    var box = $("detail");
+    var box = byId("detail");
     box.textContent = "Carregando...";
     box.hidden = false;
     get("/api/detail?id=" + encodeURIComponent(id), function (data) {
@@ -290,7 +303,7 @@
     function start(index, label) {
       if (!queue[index]) return closePlayer();
       var item = queue[index];
-      var source = item.sources.filter(function (s) { return s.label === label; })[0] || item.sources[0];
+      var source = item.sources.filter(function (candidate) { return candidate.label === label; })[0] || item.sources[0];
       play(data, source, item.name, queue[index + 1] ? function () { start(index + 1, label); } : null);
     }
     function select(season, chip) {
@@ -302,7 +315,7 @@
           var suffix = episode.sources.length > 1 ? " (" + source.label + ")" : "";
           var name = data.name + " T" + season.season + " E" + episode.episode;
           list.appendChild(button("pill", "Episódio " + episode.episode + suffix, function () {
-            start(queue.map(function (q) { return q.name; }).indexOf(name), source.label);
+            start(queue.map(function (queued) { return queued.name; }).indexOf(name), source.label);
           }));
         });
       });
@@ -323,33 +336,33 @@
   }
 
   function osd(message) {
-    $("message").textContent = message || "";
-    $("osd").hidden = false;
+    byId("message").textContent = message || "";
+    byId("osd").hidden = false;
     clearTimeout(osdTimer);
-    if (!message) osdTimer = setTimeout(function () { $("osd").hidden = true; }, OSD_MS);
+    if (!message) osdTimer = setTimeout(function () { byId("osd").hidden = true; }, OSD_MS);
   }
 
   function release() {
     clearTimeout(stallTimer);
     if (live) { live.destroy(); live = null; }
-    var video = $("video");
+    var video = byId("video");
     video.removeAttribute("src");
     video.load();
   }
 
   function play(data, source, title, next) {
-    var video = $("video");
+    var video = byId("video");
     var isLive = data.kind === "channel";
     if (!playing) lastFocus = document.activeElement;
     keep(RECENT, data);
     release();
     playing = { key: "tv:" + title, live: isLive, next: next, opener: playing ? playing.opener : lastFocus };
     document.activeElement.blur();
-    $("player").hidden = false;
-    $("title").textContent = title;
-    $("progress").hidden = isLive;
-    $("clock").textContent = isLive ? "Ao vivo" : "";
-    $("spinner").hidden = false;
+    byId("player").hidden = false;
+    byId("title").textContent = title;
+    byId("progress").hidden = isLive;
+    byId("clock").textContent = isLive ? "Ao vivo" : "";
+    byId("spinner").hidden = false;
     osd("Carregando...");
     stallTimer = setTimeout(fail, STALL_MS);
     if (isLive && window.mpegts && mpegts.isSupported()) {
@@ -364,7 +377,7 @@
 
   function fail() {
     release();
-    $("spinner").hidden = true;
+    byId("spinner").hidden = true;
     osd("O vídeo não chegou. O provedor pode estar recusando ou outro aparelho está usando a assinatura. Aperte voltar.");
   }
 
@@ -372,16 +385,16 @@
     var opener = playing && playing.opener;
     playing = null;
     release();
-    $("player").hidden = true;
+    byId("player").hidden = true;
     if (opener) opener.focus();
   }
 
-  var video = $("video");
-  video.onplaying = function () { clearTimeout(stallTimer); $("spinner").hidden = true; osd(""); };
-  video.onwaiting = function () { $("spinner").hidden = false; };
+  var video = byId("video");
+  video.onplaying = function () { clearTimeout(stallTimer); byId("spinner").hidden = true; osd(""); };
+  video.onwaiting = function () { byId("spinner").hidden = false; };
   function time(seconds) {
     var total = Math.floor(seconds);
-    var two = function (n) { return (n < 10 ? "0" : "") + n; };
+    var two = function (value) { return (value < 10 ? "0" : "") + value; };
     return two(Math.floor(total / 3600)) + ":" + two(Math.floor(total / 60) % 60) + ":" + two(total % 60);
   }
   video.onerror = function () { if (playing && video.getAttribute("src")) fail(); };
@@ -391,8 +404,8 @@
   };
   video.ontimeupdate = function () {
     if (!playing || playing.live || !video.duration) return;
-    $("progress").firstChild.style.width = (100 * video.currentTime / video.duration) + "%";
-    $("clock").textContent = time(video.currentTime) + " de " + time(video.duration);
+    byId("progress").firstChild.style.width = (100 * video.currentTime / video.duration) + "%";
+    byId("clock").textContent = time(video.currentTime) + " de " + time(video.duration);
     if (video.currentTime > 30) localStorage.setItem(playing.key, String(Math.floor(video.currentTime)));
   };
   video.onended = function () {
@@ -408,11 +421,11 @@
     if (code === KEY.pause) video.pause();
     if (!playing.live && (code === KEY.right || code === KEY.forward)) video.currentTime += SEEK_SECONDS;
     if (!playing.live && (code === KEY.left || code === KEY.rewind)) video.currentTime -= SEEK_SECONDS;
-    if (!$("message").textContent) osd("");
+    if (!byId("message").textContent) osd("");
   }
 
   function move(dx, dy) {
-    var scope = $("detail").hidden ? document.body : $("detail");
+    var scope = byId("detail").hidden ? document.body : byId("detail");
     if (active && active.closest("header") && dy > 0 && scope === document.body) window.scrollTo(0, 0);
     var active = document.activeElement;
     var center = function (node) {
@@ -436,8 +449,8 @@
     if (!best) return;
     best.focus();
     // No topo da página (menu e destaque) volta a rolagem para o começo.
-    if (best.closest("header") || best.closest(".hero")) return window.scrollTo({ top: 0, behavior: "smooth" });
-    best.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+    if (best.closest("header") || best.closest(".hero")) return window.scrollTo(0, 0);
+    best.scrollIntoView({ block: "center", inline: "center" });
   }
 
   document.addEventListener("keydown", function (event) {
@@ -445,7 +458,7 @@
     if (playing) { event.preventDefault(); return playerKey(code); }
     if (code === KEY.back || code === KEY.esc) {
       event.preventDefault();
-      if (!$("detail").hidden) { $("detail").hidden = true; if (lastFocus) lastFocus.focus(); return; }
+      if (!byId("detail").hidden) { byId("detail").hidden = true; if (lastFocus) lastFocus.focus(); return; }
       if (tab !== "home") { show("home"); return document.querySelector("#nav button").focus(); }
       return window.close();
     }
@@ -462,7 +475,7 @@
   TABS.forEach(function (pair) {
     var node = button("pill", pair[1], function () { show(pair[0]); });
     node.setAttribute("data-tab", pair[0]);
-    $("nav").appendChild(node);
+    byId("nav").appendChild(node);
   });
   show("home");
   document.querySelector("#nav button").focus();

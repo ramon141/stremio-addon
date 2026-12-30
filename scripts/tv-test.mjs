@@ -15,25 +15,24 @@ process.on("exit", () => browser.kill());
 await new Promise((resolve) => setTimeout(resolve, 4000));
 
 const targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-const ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl);
+const ws = new WebSocket(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
 let id = 0; const waiting = new Map(); const errors = [];
 ws.onmessage = ({ data }) => {
-  const m = JSON.parse(data);
-  if (m.id) waiting.get(m.id)(m);
-  if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.text + " " + (m.params.exceptionDetails.exception?.description ?? ""));
+  const message = JSON.parse(data);
+  if (message.id) waiting.get(message.id)(message);
+  if (message.method === "Runtime.exceptionThrown") errors.push(message.params.exceptionDetails.text + " " + (message.params.exceptionDetails.exception?.description ?? ""));
 };
-await new Promise((r) => (ws.onopen = r));
+await new Promise((resolve) => (ws.onopen = resolve));
 const send = (method, params = {}) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error(`sem resposta do navegador em ${method} ${params.expression ?? ""}`)), 20_000);
   waiting.set(++id, (message) => { clearTimeout(timer); resolve(message); });
   ws.send(JSON.stringify({ id, method, params }));
 });
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const run = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true })).result.result.value;
-const key = async (code) => { await run(`document.dispatchEvent(new KeyboardEvent('keydown',{keyCode:${code},bubbles:true}));`); await run(`Object.defineProperty(window,'_k',{value:1,configurable:true})`); };
 // O headless antigo não fotografa com animações infinitas rodando: desliga só durante a foto.
 const shot = async (name) => {
-  await run("var s=document.createElement('style');s.id='still';s.textContent='*,*:before,*:after{animation:none!important;transition:none!important}';document.head.appendChild(s)");
+  await run("var still=document.createElement('style');still.id='still';still.textContent='*,*:before,*:after{animation:none!important;transition:none!important}';document.head.appendChild(still)");
   await wait(800);
   try {
     writeFileSync(join(OUT, name), Buffer.from((await send("Page.captureScreenshot")).result.data, "base64"));
@@ -44,14 +43,14 @@ const shot = async (name) => {
 };
 const state = () => run(`JSON.stringify({foco:document.activeElement.textContent.slice(0,30),detalhe:!document.getElementById('detail').hidden,player:!document.getElementById('player').hidden,msg:document.getElementById('message').textContent,cartoes:document.querySelectorAll('.card').length})`);
 // KeyboardEvent sintético não preenche keyCode neste navegador; força o valor.
-const press = async (code) => { await run(`(function(){var e=new KeyboardEvent('keydown',{bubbles:true,cancelable:true});Object.defineProperty(e,'keyCode',{value:${code}});document.dispatchEvent(e);})()`); await wait(500); };
+const press = async (code) => { await run(`(function(){var event=new KeyboardEvent('keydown',{bubbles:true,cancelable:true});Object.defineProperty(event,'keyCode',{value:${code}});document.dispatchEvent(event);})()`); await wait(500); };
 await send("Runtime.enable"); await send("Page.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
 await send("Page.navigate", { url: `${BASE}/tv.html` }); await wait(7000);
 console.log("inicio", await state()); await press(40); await press(39); console.log("setas", await state()); await shot("home.png");
 await run("document.querySelector('[data-tab=series]').click()"); await wait(5000); console.log("series", await state()); await shot("series.png");
 await run("document.querySelector('.card').click()"); await wait(4000); console.log("detalhe", await state()); await shot("detail.png");
-await run("[...document.querySelectorAll('#detail .pill')].find(b=>b.textContent.startsWith('Epis')).click()"); await wait(8000); console.log("player", await state()); await shot("player.png");
+await run("[...document.querySelectorAll('#detail .pill')].find(pill=>pill.textContent.startsWith('Epis')).click()"); await wait(8000); console.log("player", await state()); await shot("player.png");
 await press(461); console.log("voltar1", await state()); await press(461); console.log("voltar2", await state());
 await run("document.querySelector('[data-tab=search]').click()"); await run("document.querySelector('input').value='dexter';document.querySelector('form button, form').dispatchEvent(new Event('submit',{cancelable:true}))"); await wait(5000); console.log("busca", await state());
 console.log("erros", JSON.stringify(errors)); ws.close();

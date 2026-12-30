@@ -108,7 +108,7 @@ export function createApi(db: DatabaseSync) {
     if (!result) return NO_META;
     const year = Number((result.release_date ?? result.first_air_date ?? "").slice(0, 4));
     return {
-      backdrop: result.backdrop_path ? `https://image.tmdb.org/t/p/original${result.backdrop_path}` : null,
+      backdrop: result.backdrop_path ? `https://image.tmdb.org/t/p/w1280${result.backdrop_path}` : null,
       overview: result.overview || null,
       year: year || null,
       rating: result.vote_average || null,
