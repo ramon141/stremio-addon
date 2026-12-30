@@ -4,10 +4,11 @@
   "main": "src/server.ts",
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.ts",
+    "dev": "node --env-file-if-exists=.env --env-file=.env.dev src/server.ts",
     "import": "node --env-file-if-exists=.env src/import.ts",
     "test": "node --test",
     "typecheck": "tsc",
-    "test:tv": "node --env-file-if-exists=.env scripts/tv-test.mjs",
+    "test:tv": "node --env-file-if-exists=.env --env-file=.env.dev scripts/tv-test.mjs",
     "tv": "npx -y -p @webos-tools/cli ares-package tv -o dist",
     "build": "npm --prefix web ci && npm --prefix web run build"
   },

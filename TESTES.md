@@ -1,8 +1,8 @@
 # Como testar
 
-O servidor precisa estar rodando, com `SITE_PASSWORD` no `.env`. No Mac a porta 7000 é do AirPlay, por isso usamos a 7010:
+O servidor precisa estar rodando no ambiente de desenvolvimento (dev): senhas em `.env.dev` (12345678), que não vai para o servidor. No Mac a porta 7000 é do AirPlay, por isso usamos a 7010:
 
-    PORT=7010 npm start
+    PORT=7010 npm run dev
 
 ## Código
 

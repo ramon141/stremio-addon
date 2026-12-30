@@ -16,3 +16,4 @@ next-env.d.ts
 !tv/appinfo.json
 dist/
 web/public/mpegts.js
+.env.dev

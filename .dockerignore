@@ -10,3 +10,4 @@ web/out
 tv
 dist
 scripts
+.env.dev
