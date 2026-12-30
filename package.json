@@ -7,6 +7,7 @@
     "import": "node --env-file-if-exists=.env src/import.ts",
     "test": "node --test",
     "typecheck": "tsc",
+    "test:tv": "node scripts/tv-test.mjs",
     "tv": "npx -y -p @webos-tools/cli ares-package tv -o dist",
     "build": "npm --prefix web ci && npm --prefix web run build"
   },
