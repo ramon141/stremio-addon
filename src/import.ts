@@ -19,7 +19,7 @@ const playlist = positionals[0];
 if (!playlist) throw new Error("Uso: npm run import -- caminho/da/lista.m3u [--limit 100] [--retry]");
 
 const providers = createProviders(process.env);
-if (providers.length === 0) throw new Error("Nenhuma chave configurada no arquivo .env");
+if (providers.length === 0) console.log("Sem chaves: filmes e séries novos ficam sem identificação.");
 
 const dbPath = databasePath();
 const db = openDatabase(dbPath);

@@ -5,3 +5,4 @@ node_modules
 all.json
 .env
 data/
+.playwright-mcp/

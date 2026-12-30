@@ -3,3 +3,4 @@ node_modules
 data
 *.m3u
 .git
+.playwright-mcp

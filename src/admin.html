@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administração do addon</title>
+  <style>
+    :root { color-scheme: light; }
+    body { font: 16px/1.5 system-ui, sans-serif; background: #f4f5f7; color: #1d2430; margin: 0; padding: 24px 16px; }
+    main { max-width: 640px; margin: auto; }
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1.05rem; margin: 0 0 12px; }
+    section { background: #fff; border: 1px solid #dde1e7; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+    label { display: block; margin-bottom: 6px; }
+    input { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-bottom: 12px; border: 1px solid #c3c9d3; border-radius: 6px; }
+    button { font: inherit; padding: 8px 18px; border: 0; border-radius: 6px; background: #2457d6; color: #fff; cursor: pointer; }
+    button:disabled { background: #9aa4b5; cursor: default; }
+    progress { width: 100%; }
+    dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; }
+    #error { color: #b3261e; }
+    #install { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Administração do addon</h1>
+
+  <section>
+    <h2>Enviar arquivo</h2>
+    <form id="file-form">
+      <label for="file">Lista M3U do seu computador</label>
+      <input id="file" type="file" accept=".m3u,.m3u8" required>
+      <button>Enviar e importar</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Baixar de um link</h2>
+    <form id="url-form">
+      <label for="url">Link da lista M3U</label>
+      <input id="url" type="url" placeholder="http://..." required>
+      <button>Baixar e importar</button>
+    </form>
+  </section>
+
+  <section aria-live="polite">
+    <h2>Andamento</h2>
+    <p id="step">Carregando...</p>
+    <progress id="bar" hidden></progress>
+    <p id="error" role="alert"></p>
+  </section>
+
+  <section>
+    <h2>Conteúdo atual</h2>
+    <dl>
+      <dt>Canais ao vivo</dt><dd id="canais">–</dd>
+      <dt>Filmes e séries</dt><dd id="titulos">–</dd>
+      <dt>Identificados</dt><dd id="identificados">–</dd>
+      <dt>Não encontrados</dt><dd id="naoEncontrados">–</dd>
+    </dl>
+  </section>
+
+  <p id="install">Para instalar no Stremio, use: <span id="manifest"></span></p>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const buttons = document.querySelectorAll("button");
+  const number = (value) => value.toLocaleString("pt-BR");
+  let sending = false;
+  $("manifest").textContent = location.origin + "/manifest.json";
+
+  async function refresh() {
+    if (sending) return;
+    const response = await fetch("/admin/status");
+    if (!response.ok) return;
+    const { running, step, error, progress, summary } = await response.json();
+    const counting = progress.de > 0;
+    $("step").textContent = counting && running
+      ? `${step}: ${number(progress.feitos)} de ${number(progress.de)}`
+      : step;
+    $("error").textContent = error ?? "";
+    $("bar").hidden = !running;
+    if (counting) { $("bar").max = progress.de; $("bar").value = progress.feitos; }
+    else $("bar").removeAttribute("value");
+    buttons.forEach((button) => (button.disabled = running));
+    for (const [id, value] of Object.entries(summary)) $(id).textContent = number(value);
+  }
+
+  async function submit(event, path, body) {
+    event.preventDefault();
+    sending = true;
+    buttons.forEach((button) => (button.disabled = true));
+    $("step").textContent = "Enviando a lista, não feche a página...";
+    $("error").textContent = "";
+    $("bar").hidden = false;
+    $("bar").removeAttribute("value");
+    let failure = "";
+    try {
+      const response = await fetch(path, { method: "POST", headers: { "x-admin": "1" }, body });
+      if (response.ok) event.target.reset();
+      else failure = (await response.json()).error;
+    } catch {
+      failure = "Falha de conexão ao enviar a lista.";
+    }
+    sending = false;
+    await refresh();
+    buttons.forEach((button) => (button.disabled = $("bar").hidden === false));
+    if (failure) $("error").textContent = failure;
+  }
+
+  $("file-form").addEventListener("submit", (event) => submit(event, "/admin/upload", $("file").files[0]));
+  $("url-form").addEventListener("submit", (event) => submit(event, "/admin/url", $("url").value));
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>

@@ -89,6 +89,10 @@ Sem Docker (Node 24+): `npm run import -- caminho/lista.m3u`. Os títulos não i
 
 4. Edite o arquivo `docker-compose.yml` e substitua `stremio-addon.ramondev.site` pelo seu próprio domínio.
 
+## Página de administração
+
+Defina `ADMIN_PASSWORD` no `.env` e acesse `/admin` (qualquer usuário, essa senha) para enviar uma lista M3U ou informar o link dela. Sem a senha, a página fica desativada.
+
 ## Executando o Projeto
 
 Para iniciar o projeto, execute:

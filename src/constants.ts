@@ -28,7 +28,7 @@ export const REQUEST_TIMEOUT_MS = 20_000;
 export const REQUEST_ATTEMPTS = 3;
 export const RETRY_DELAY_MS = 2_000;
 export const MAX_CONSECUTIVE_ERRORS = 10;
-export const PROGRESS_EVERY = 500;
+export const PROGRESS_EVERY = 100;
 
 export const DEFAULT_DB_PATH = "data/addon.db";
 export const CORRECTIONS_FILE = "correcoes.txt";
@@ -36,3 +36,17 @@ export const MANUAL_SOURCE = "manual";
 export const NOT_FOUND_FILE = "nao-encontrados.txt";
 export const DEFAULT_PORT = 7000;
 export const MANIFEST_URL = "https://stremio-addon.ramondev.site/manifest.json";
+
+export const AdminRoute = {
+  Page: "/admin",
+  Status: "/admin/status",
+  Upload: "/admin/upload",
+  Url: "/admin/url",
+} as const;
+export const ADMIN_HEADER = "x-admin";
+export const PLAYLIST_FILE = "lista.m3u";
+export const PLAYLIST_HEADER = "#EXTM3U";
+export const PLAYLIST_USER_AGENT = "VLC/3.0.20";
+export const MAX_PLAYLIST_BYTES = 300 * 1024 * 1024;
+export const MAX_URL_BODY_BYTES = 8 * 1024;
+export const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
