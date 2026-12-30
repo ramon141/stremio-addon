@@ -43,3 +43,11 @@ test("qualidades do mesmo canal se juntam", () => {
   assert.equal(channel("CNN Brasil SD")?.id, full?.id);
   assert.notEqual(channel("Telecine+")?.id, channel("Telecine")?.id);
 });
+
+test("capa completa e categoria", () => {
+  const item = parseEntry(
+    '#EXTINF:-1 tvg-name="X" tvg-logo="http://image.tmdb.org//t/p/w600/a.jpg" group-title="Filmes | Drama",X',
+    "http://h/movie/u/p/1.mp4",
+  );
+  assert.deepEqual([item?.image, item?.category], ["https://image.tmdb.org/t/p/w600/a.jpg", "Drama"]);
+});

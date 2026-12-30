@@ -25,7 +25,7 @@ const dbPath = databasePath();
 const db = openDatabase(dbPath);
 const jobs = new Map<string, Job>();
 const groupKey = createGrouper();
-const insertStream = db.prepare("INSERT INTO streams VALUES (?, ?, ?, ?, ?, ?)");
+const insertStream = db.prepare("INSERT INTO streams VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
 
 // Os vídeos são regravados a cada importação; os códigos já descobertos são reaproveitados.
 const insertChannel = db.prepare("INSERT INTO channels VALUES (?, ?, ?, ?, ?, ?)");
@@ -51,7 +51,7 @@ for await (const line of createInterface({ input: createReadStream(playlist), cr
   const job = jobs.get(key) ?? { key, type: item.type, title: item.title, year: item.year, posters: new Set<string>() };
   if (item.poster) job.posters.add(item.poster);
   jobs.set(key, job);
-  insertStream.run(key, item.season, item.episode, item.language, item.title, item.url);
+  insertStream.run(key, item.season, item.episode, item.language, item.title, item.url, item.image, item.category);
   streams++;
 }
 if (streams === 0 && channels === 0) {

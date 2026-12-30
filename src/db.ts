@@ -8,6 +8,9 @@ export const databasePath = (): string => process.env.DB_PATH || DEFAULT_DB_PATH
 export function openDatabase(path = databasePath()): DatabaseSync {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
+  // Banco antigo: streams é refeita a cada importação, então pode ser recriada. titles nunca é apagada.
+  const columns = db.prepare("PRAGMA table_info(streams)").all();
+  if (columns.length && !columns.some((column) => column.name === "poster")) db.exec("DROP TABLE streams");
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 5000;
@@ -16,7 +19,8 @@ export function openDatabase(path = databasePath()): DatabaseSync {
     );
     CREATE TABLE IF NOT EXISTS streams (
       key TEXT NOT NULL, season INTEGER NOT NULL, episode INTEGER NOT NULL,
-      language TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL
+      language TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL,
+      poster TEXT, category TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS channels (
       id TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL,

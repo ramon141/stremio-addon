@@ -20,3 +20,36 @@
   background: linear-gradient(90deg, #c9ced6 0 14.3%, #f2c700 0 28.6%, #12b5c9 0 42.9%, #2bac4a 0 57.2%,
     #c43fa6 0 71.5%, #d92d3a 0 85.8%, #2346c9 0);
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.shimmer {
+  background: linear-gradient(100deg, #e2e7ef 40%, #f8f9fc 50%, #e2e7ef 60%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+.hero-timer {
+  transform-origin: left;
+  animation: hero-timer linear forwards;
+}
+@keyframes hero-timer {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+  }
+}

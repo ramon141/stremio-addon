@@ -95,6 +95,10 @@ Defina `ADMIN_PASSWORD` no `.env` e acesse `/admin` (qualquer usuário, essa sen
 
 Sem Docker, gere a interface uma vez com `npm run build`.
 
+## Site para assistir
+
+A raiz do endereço (`/`) é um site sem login com canais, filmes e séries. O vídeo passa pelo servidor, então o usuário e a senha do provedor não chegam ao navegador; quem tiver o endereço, porém, usa a sua assinatura.
+
 ## Executando o Projeto
 
 Para iniciar o projeto, execute:

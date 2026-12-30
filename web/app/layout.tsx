@@ -6,7 +6,7 @@ import "./globals.css";
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage" });
 const body = Figtree({ subsets: ["latin"], variable: "--font-figtree" });
 
-export const metadata: Metadata = { title: "Administração do addon" };
+export const metadata: Metadata = { title: "Sua programação" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

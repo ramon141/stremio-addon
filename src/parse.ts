@@ -8,6 +8,9 @@ export interface Item {
   episode: number;
   language: Language;
   poster: string | null;
+  /** Capa completa, para mostrar no site. */
+  image: string | null;
+  category: string;
   url: string;
 }
 
@@ -81,6 +84,8 @@ export function parseEntry(info: string, url: string): Item | null {
     episode: Number(episode?.[2] ?? episode?.[4] ?? 0),
     language: subtitled ? Language.English : Language.Portuguese,
     poster: info.match(/image\.tmdb\.org\/+t\/p\/[^/"]+(\/[\w-]+\.\w+)/)?.[1] ?? null,
+    image: info.match(/tvg-logo="([^"]+)"/)?.[1]?.replace(/^https?:\/\/image\.tmdb\.org\/+/, "https://image.tmdb.org/") ?? null,
+    category: info.match(/group-title="([^"]*)"/)?.[1]?.split("|").at(-1)?.trim() || "Outros",
     url,
   };
 }
