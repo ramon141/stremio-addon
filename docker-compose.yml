@@ -5,10 +5,12 @@ services:
     build: .
     container_name: stremio-addon
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
       - PORT=7000
     volumes:
-      - ./files.json:/app/files.json
+      - ./data:/app/data
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.stremio-addon.rule=Host(`stremio-addon.ramondev.site`)"

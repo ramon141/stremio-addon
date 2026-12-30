@@ -1,4 +1,7 @@
 node_modules
 *.json
+!tsconfig.json
 *.m3u
 all.json
+.env
+data/

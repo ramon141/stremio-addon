@@ -1,0 +1,120 @@
+import { createReadStream, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
+import { parseArgs } from "node:util";
+import { MAX_CONSECUTIVE_ERRORS, NOT_FOUND_FILE, PROGRESS_EVERY, ProviderName } from "./constants.ts";
+import { databasePath, openDatabase } from "./db.ts";
+import { createGrouper, parseEntry } from "./parse.ts";
+import { createProviders, ProviderDisabled, type Provider, type Query } from "./providers.ts";
+
+interface Job extends Query {
+  key: string;
+}
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { limit: { type: "string" } },
+});
+const playlist = positionals[0];
+if (!playlist) throw new Error("Uso: npm run import -- caminho/da/lista.m3u [--limit 100]");
+
+const providers = createProviders(process.env);
+if (providers.length === 0) throw new Error("Nenhuma chave configurada no arquivo .env");
+
+const dbPath = databasePath();
+const db = openDatabase(dbPath);
+const jobs = new Map<string, Job>();
+const groupKey = createGrouper();
+const insertStream = db.prepare("INSERT INTO streams VALUES (?, ?, ?, ?, ?, ?)");
+
+// Os vídeos são regravados a cada importação; os códigos já descobertos são reaproveitados.
+let streams = 0;
+let info = "";
+db.exec("BEGIN; DELETE FROM streams");
+for await (const line of createInterface({ input: createReadStream(playlist), crlfDelay: Infinity })) {
+  if (line.startsWith("#EXTINF")) {
+    info = line;
+    continue;
+  }
+  const item = info && !line.startsWith("#") ? parseEntry(info, line.trim()) : null;
+  info = "";
+  if (!item) continue;
+  const key = groupKey(item);
+  const job = jobs.get(key) ?? { key, type: item.type, title: item.title, year: item.year, posters: new Set<string>() };
+  if (item.poster) job.posters.add(item.poster);
+  jobs.set(key, job);
+  insertStream.run(key, item.season, item.episode, item.language, item.title, item.url);
+  streams++;
+}
+if (streams === 0) {
+  db.exec("ROLLBACK");
+  throw new Error("Nenhum filme ou série na lista; banco mantido como estava.");
+}
+db.exec("COMMIT");
+
+const known = new Set(db.prepare("SELECT key FROM titles").all().map((row) => String(row.key)));
+const pending = [...jobs.values()].filter((job) => !known.has(job.key)).slice(0, Number(values.limit ?? Infinity));
+console.log(JSON.stringify({ videos: streams, titulos: jobs.size, aConsultar: pending.length }));
+
+const saveTitle = db.prepare("INSERT OR REPLACE INTO titles VALUES (?, ?, ?, ?)");
+const found: Record<ProviderName, number> = {
+  [ProviderName.Tmdb]: 0,
+  [ProviderName.Tvdb]: 0,
+  [ProviderName.Omdb]: 0,
+};
+const errorsInRow = new Map<ProviderName, number>();
+let next = 0;
+let done = 0;
+let notFound = 0;
+let failed = 0;
+
+/** Tenta primeiro o provedor do trabalhador e, se não achar, os demais. */
+async function resolve(job: Job, first: Provider): Promise<void> {
+  let hadError = false;
+  for (const provider of [first, ...providers.filter((other) => other !== first)]) {
+    if (provider.disabled) continue;
+    try {
+      const imdbId = await provider.find(job);
+      errorsInRow.set(provider.name, 0);
+      if (imdbId) {
+        saveTitle.run(job.key, job.title, imdbId, provider.name);
+        found[provider.name]++;
+        return;
+      }
+    } catch (error) {
+      hadError = true;
+      const message = error instanceof Error ? error.message : String(error);
+      const errors = (errorsInRow.get(provider.name) ?? 0) + 1;
+      errorsInRow.set(provider.name, errors);
+      if ((error instanceof ProviderDisabled || errors >= MAX_CONSECUTIVE_ERRORS) && !provider.disabled) {
+        provider.disabled = true;
+        console.log(`${provider.name} desativado: ${message}`);
+      }
+    }
+  }
+  // Com erro ou sem provedor, não grava: a próxima importação tenta de novo.
+  if (hadError || providers.every((provider) => provider.disabled)) {
+    failed++;
+    return;
+  }
+  saveTitle.run(job.key, job.title, null, null);
+  notFound++;
+}
+
+const report = () => console.log(JSON.stringify({ feitos: done, de: pending.length, found, notFound, failed }));
+
+await Promise.all(
+  providers.flatMap((provider) =>
+    Array.from({ length: provider.workers }, async () => {
+      while (!provider.disabled && next < pending.length) {
+        await resolve(pending[next++], provider);
+        if (++done % PROGRESS_EVERY === 0) report();
+      }
+    }),
+  ),
+);
+report();
+
+const missing = db.prepare("SELECT name FROM titles WHERE imdb_id IS NULL ORDER BY name").all();
+writeFileSync(join(dirname(dbPath), NOT_FOUND_FILE), missing.map((row) => String(row.name)).join("\n"));
+db.close();

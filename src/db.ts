@@ -1,0 +1,25 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { DEFAULT_DB_PATH } from "./constants.ts";
+
+export const databasePath = (): string => process.env.DB_PATH || DEFAULT_DB_PATH;
+
+export function openDatabase(path = databasePath()): DatabaseSync {
+  mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA busy_timeout = 5000;
+    CREATE TABLE IF NOT EXISTS titles (
+      key TEXT PRIMARY KEY, name TEXT NOT NULL, imdb_id TEXT, provider TEXT
+    );
+    CREATE TABLE IF NOT EXISTS streams (
+      key TEXT NOT NULL, season INTEGER NOT NULL, episode INTEGER NOT NULL,
+      language TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS titles_imdb ON titles (imdb_id);
+    CREATE INDEX IF NOT EXISTS streams_key ON streams (key, season, episode);
+  `);
+  return db;
+}

@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Language } from "./constants.ts";
+import { createGrouper, parseEntry, type Item } from "./parse.ts";
+
+const entry = (name: string, path: string, logo = ""): Item => {
+  const item = parseEntry(`#EXTINF:-1 tvg-name="${name}" tvg-logo="${logo}" group-title="X",${name}`, `http://h/${path}/u/p/1.mp4`);
+  assert.ok(item);
+  return item;
+};
+
+test("episódio, idioma e ano", () => {
+  const item = entry("Dexter [L] (2006) S02E05", "series");
+  assert.deepEqual(
+    [item.title, item.year, item.season, item.episode, item.language],
+    ["Dexter", 2006, 2, 5, Language.English],
+  );
+  assert.equal(entry("Apenas um Show 1x2", "series").episode, 2);
+});
+
+test("canal ao vivo é ignorado", () => {
+  assert.equal(parseEntry('#EXTINF:-1 tvg-name="CNN" group-title="Canais",CNN', "http://h/u/p/1"), null);
+});
+
+test("variações do mesmo título viram uma consulta", () => {
+  const key = createGrouper();
+  const logo = "https://image.tmdb.org/t/p/w600/abc.jpg";
+  const first = key(entry("Apenas um Show S01E01", "series", logo));
+  assert.equal(key(entry("Apenas um Sho S01E02", "series", logo)), first);
+  assert.equal(key(entry("APENAS UM SHOW [L] S01E03", "series")), first);
+});

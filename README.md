@@ -4,7 +4,7 @@ Este é um addon para o Stremio que fornece streams para filmes e séries.
 
 ## Sobre o Projeto
 
-Este addon lê dados de um arquivo JSON (`all.json`) e disponibiliza streams para o Stremio baseado nos IDs do IMDb.
+Este addon importa uma lista M3U para um banco SQLite e disponibiliza streams para o Stremio baseado nos IDs do IMDb.
 
 ## Requisitos
 
@@ -74,9 +74,20 @@ git clone https://seu-repositorio/stremio-addon.git
 cd stremio-addon
 ```
 
-2. Certifique-se de que o arquivo `all.json` está presente na raiz do projeto.
+2. Crie o arquivo `.env` com as chaves (basta uma delas):
+```
+TMDB_API_TOKEN=
+TVDB_API_KEY=
+OMDB_API_KEY=
+```
 
-3. Edite o arquivo `docker-compose.yml` e substitua `stremio-addon.ramondev.site` pelo seu próprio domínio.
+3. Importe a lista (copie o arquivo para a pasta `data`):
+```bash
+docker compose run --rm stremio-addon node src/import.ts data/lista.m3u
+```
+Sem Docker (Node 24+): `npm run import -- caminho/lista.m3u`. Os títulos não identificados ficam em `data/nao-encontrados.txt`.
+
+4. Edite o arquivo `docker-compose.yml` e substitua `stremio-addon.ramondev.site` pelo seu próprio domínio.
 
 ## Executando o Projeto
 
@@ -108,8 +119,9 @@ https://stremio-addon.ramondev.site/manifest.json
 
 ## Estrutura do Projeto
 
-- `index.js` - Arquivo principal que configura e inicia o servidor do addon
-- `all.json` - Banco de dados contendo informações sobre filmes e séries
+- `src/addon.ts` - Servidor do addon
+- `src/import.ts` - Importação da lista M3U
+- `data/addon.db` - Banco SQLite gerado pela importação
 - `Dockerfile` - Instruções para construir a imagem Docker
 - `docker-compose.yml` - Configuração para orquestrar containers Docker com Traefik
 

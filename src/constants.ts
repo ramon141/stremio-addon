@@ -1,0 +1,29 @@
+export const MediaType = { Movie: "movie", Series: "series" } as const;
+export type MediaType = (typeof MediaType)[keyof typeof MediaType];
+
+export const Language = { Portuguese: "portuguese", English: "english" } as const;
+export type Language = (typeof Language)[keyof typeof Language];
+
+export const ProviderName = { Tmdb: "tmdb", Tvdb: "tvdb", Omdb: "omdb" } as const;
+export type ProviderName = (typeof ProviderName)[keyof typeof ProviderName];
+
+export const ApiUrl = {
+  Tmdb: "https://api.themoviedb.org/3",
+  Tvdb: "https://api4.thetvdb.com/v4",
+  Omdb: "https://www.omdbapi.com/",
+} as const;
+
+export const Workers = { [ProviderName.Tmdb]: 20, [ProviderName.Tvdb]: 8, [ProviderName.Omdb]: 2 } as const;
+
+export const HttpStatus = { Unauthorized: 401, TooManyRequests: 429, ServerError: 500 } as const;
+
+export const REQUEST_TIMEOUT_MS = 20_000;
+export const REQUEST_ATTEMPTS = 3;
+export const RETRY_DELAY_MS = 2_000;
+export const MAX_CONSECUTIVE_ERRORS = 10;
+export const PROGRESS_EVERY = 500;
+
+export const DEFAULT_DB_PATH = "data/addon.db";
+export const NOT_FOUND_FILE = "nao-encontrados.txt";
+export const DEFAULT_PORT = 7000;
+export const MANIFEST_URL = "https://stremio-addon.ramondev.site/manifest.json";
