@@ -2,7 +2,7 @@ export const Route = {
   Status: "/admin/status",
   Upload: "/admin/upload",
   Url: "/admin/url",
-  Manifest: "/manifest.json",
+  Tv: "/tv.html",
 } as const;
 export type ImportRoute = typeof Route.Upload | typeof Route.Url;
 

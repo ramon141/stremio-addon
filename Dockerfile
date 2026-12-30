@@ -19,4 +19,4 @@ COPY --from=web /web/out ./web/out
 
 EXPOSE 7000
 
-CMD ["node", "src/addon.ts"]
+CMD ["node", "src/server.ts"]

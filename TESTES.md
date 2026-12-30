@@ -1,10 +1,8 @@
 # Como testar
 
-O addon precisa estar rodando. No Mac a porta 7000 é do AirPlay, por isso usamos a 7010:
+O servidor precisa estar rodando, com `SITE_PASSWORD` no `.env`. No Mac a porta 7000 é do AirPlay, por isso usamos a 7010:
 
-    PUBLISH=false PORT=7010 npm start
-
-`PUBLISH=false` evita anunciar o addon no catálogo público durante testes.
+    PORT=7010 npm start
 
 ## Código
 
@@ -35,7 +33,7 @@ O emulador 5.0 da LG exige Mac Intel (VirtualBox), então testamos o motor do na
 
    Controle remoto: setas, Enter; Esc faz o papel do botão voltar.
 
-É um navegador sem atualizações de segurança: usar somente para o addon local.
+É um navegador sem atualizações de segurança: usar somente para o site local.
 
 Sintaxe compatível (sem `?.`, `??`): extraia o `<script>` de `web/public/tv.html` e rode
 `npx acorn --ecma2018 --silent arquivo.js`.
@@ -52,7 +50,7 @@ Baixar em webostv.developer.lge.com (exige aceitar a licença) e abrir a pasta d
 
 - `/` (computador 1366x850 e celular 390x844), `/admin` (senha em `.env`).
 - Envio de lista: usar banco separado para não mexer no real, por exemplo
-  `DB_PATH=/tmp/t.db ADMIN_PASSWORD=teste PORT=7011 PUBLISH=false node src/addon.ts`.
+  `DB_PATH=/tmp/t.db ADMIN_PASSWORD=teste PORT=7011 SITE_PASSWORD=teste node src/server.ts`.
 - Importação sem gastar consultas: `npm run import -- lista.m3u --limit 0`.
 - Não apagar `data/addon.db`: guarda os códigos já consultados.
 

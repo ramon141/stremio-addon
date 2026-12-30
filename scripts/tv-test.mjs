@@ -46,7 +46,8 @@ const state = () => run(`JSON.stringify({foco:document.activeElement.textContent
 const press = async (code) => { await run(`(function(){var event=new KeyboardEvent('keydown',{bubbles:true,cancelable:true});Object.defineProperty(event,'keyCode',{value:${code}});document.dispatchEvent(event);})()`); await wait(500); };
 await send("Runtime.enable"); await send("Page.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: `${BASE}/tv.html` }); await wait(7000);
+await send("Page.navigate", { url: `${BASE}/tv.html` }); await wait(3000);
+await run(`(function(){var field=document.querySelector('input[name=senha]');if(field){field.value=${JSON.stringify(process.env.SITE_PASSWORD ?? "")};field.form.submit();}})()`); await wait(7000);
 console.log("inicio", await state()); await press(40); await press(39); console.log("setas", await state()); await shot("home.png");
 await run("document.querySelector('[data-tab=series]').click()"); await wait(5000); console.log("series", await state()); await shot("series.png");
 await run("document.querySelector('.card').click()"); await wait(4000); console.log("detalhe", await state()); await shot("detail.png");

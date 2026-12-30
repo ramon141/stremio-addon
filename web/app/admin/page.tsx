@@ -14,13 +14,13 @@ export default function Page() {
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [manifest, setManifest] = useState("");
+  const [tvAddress, setTvAddress] = useState("");
   const [copied, setCopied] = useState(false);
 
   const refresh = useCallback(() => fetchStatus().then(setStatus, () => setStatus(null)), []);
 
   useEffect(() => {
-    setManifest(window.location.origin + Route.Manifest);
+    setTvAddress(window.location.origin + Route.Tv);
     refresh();
     const timer = setInterval(refresh, REFRESH_MS);
     return () => clearInterval(timer);
@@ -62,7 +62,7 @@ export default function Page() {
         <div className="color-bars mb-6 h-2 w-40 rounded-full" aria-hidden />
         <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">Sua programação</h1>
         <p className="mt-3 max-w-xl text-lg text-muted">
-          Envie uma lista M3U e os canais, filmes e séries aparecem no Stremio.
+          Envie uma lista M3U e os canais, filmes e séries ficam disponíveis para assistir.
         </p>
       </header>
 
@@ -183,12 +183,12 @@ export default function Page() {
       </section>
 
       <footer className="mt-12 border-t border-line pt-6">
-        <p className="font-medium">Endereço para instalar no Stremio</p>
+        <p className="font-medium">Endereço para abrir na TV</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <code className="break-all text-muted">{manifest}</code>
+          <code className="break-all text-muted">{tvAddress}</code>
           <button
             type="button"
-            onClick={() => navigator.clipboard.writeText(manifest).then(() => setCopied(true))}
+            onClick={() => navigator.clipboard.writeText(tvAddress).then(() => setCopied(true))}
             className={`rounded-full border border-line bg-white px-4 py-1.5 text-sm font-medium ${focusRing}`}
           >
             {copied ? "Copiado" : "Copiar endereço"}

@@ -7,11 +7,8 @@ export type Language = (typeof Language)[keyof typeof Language];
 export const ProviderName = { Tmdb: "tmdb", Tvdb: "tvdb", Omdb: "omdb" } as const;
 export type ProviderName = (typeof ProviderName)[keyof typeof ProviderName];
 
-export const CHANNEL_TYPE = "tv" as const;
 export const CHANNEL_ID_PREFIX = "tv:";
 export const CHANNEL_GROUP = "Canais";
-export const CHANNEL_CATALOG_ID = "canais";
-export const CHANNEL_PAGE_SIZE = 100;
 export const DEFAULT_QUALITY = "SD";
 
 export const ApiUrl = {
@@ -35,7 +32,12 @@ export const CORRECTIONS_FILE = "correcoes.txt";
 export const MANUAL_SOURCE = "manual";
 export const NOT_FOUND_FILE = "nao-encontrados.txt";
 export const DEFAULT_PORT = 7000;
-export const MANIFEST_URL = "https://stremio-addon.ramondev.site/manifest.json";
+
+export const LOGIN_PATH = "/login";
+export const SESSION_COOKIE = "sessao";
+export const SESSION_SECONDS = 10 * 365 * 24 * 60 * 60;
+export const LOGIN_ATTEMPTS = 10;
+export const LOGIN_WINDOW_MS = 10 * 60_000;
 
 export const AdminRoute = {
   Page: "/admin",

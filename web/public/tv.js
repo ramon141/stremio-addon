@@ -151,7 +151,9 @@
     box.appendChild(rail);
   }
   function get(path, done) {
-    fetch(path).then(function (response) {
+    // Antes do Chromium 72 o cookie da senha só vai junto quando pedido.
+    fetch(path, { credentials: "same-origin" }).then(function (response) {
+      if (response.status === 401) location.href = "/login?next=tv";
       if (!response.ok) throw new Error(response.status);
       return response.json();
     }).then(done).catch(function () {
