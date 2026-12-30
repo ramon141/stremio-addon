@@ -11,7 +11,7 @@ export interface Item {
   url: string;
 }
 
-const NOISE = /\[[^\]]*\]|\((?:L|PT-PT|HDR|Cinema|Globoplay|Vale a Pena Ver de Novo|provisional)\)/gi;
+const NOISE = /\[[^\]]*\]|\((?:L|PT-PT|HDR|Remake|Cinema|Globoplay|Vale a Pena Ver de Novo|provisional)\)/gi;
 const EPISODE = /\bS(\d+)\s*E(\d+)\b|\b(\d{1,2})x(\d{1,3})\s*$/i;
 
 export function normalize(text: string): string {
@@ -51,7 +51,7 @@ export function parseEntry(info: string, url: string): Item | null {
     season: Number(episode?.[1] ?? episode?.[3] ?? 0),
     episode: Number(episode?.[2] ?? episode?.[4] ?? 0),
     language: subtitled ? Language.English : Language.Portuguese,
-    poster: info.match(/image\.tmdb\.org\/t\/p\/[^/"]+(\/[\w-]+\.\w+)/)?.[1] ?? null,
+    poster: info.match(/image\.tmdb\.org\/+t\/p\/[^/"]+(\/[\w-]+\.\w+)/)?.[1] ?? null,
     url,
   };
 }
@@ -60,6 +60,13 @@ export function parseEntry(info: string, url: string): Item | null {
  * Agrupa as entradas que são o mesmo título, para consultar cada um só uma vez.
  * Filmes: mesma capa (ou mesmo nome e ano). Séries: mesmo nome ou mesma capa.
  */
+/** Linhas no formato "nome na lista=tt123". Devolve nome normalizado -> código. */
+export function parseCorrections(text: string): Map<string, string> {
+  return new Map(
+    [...text.matchAll(/^(?!#)(.+)=(tt\d+)\s*$/gm)].map(([, name, imdbId]) => [normalize(name), imdbId]),
+  );
+}
+
 export function createGrouper(): (item: Item) => string {
   const seriesAliases = new Map<string, string>();
   return (item) => {

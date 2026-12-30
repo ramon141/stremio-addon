@@ -11,6 +11,7 @@ services:
       - PORT=7000
     volumes:
       - ./data:/app/data
+      - ./correcoes.txt:/app/correcoes.txt
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.stremio-addon.rule=Host(`stremio-addon.ramondev.site`)"

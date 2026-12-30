@@ -85,7 +85,7 @@ OMDB_API_KEY=
 ```bash
 docker compose run --rm stremio-addon node src/import.ts data/lista.m3u
 ```
-Sem Docker (Node 24+): `npm run import -- caminho/lista.m3u`. Os títulos não identificados ficam em `data/nao-encontrados.txt`.
+Sem Docker (Node 24+): `npm run import -- caminho/lista.m3u`. Os títulos não identificados ficam em `data/nao-encontrados.txt`. Para informar o código à mão, edite `correcoes.txt` (`nome na lista=tt123`). `--retry` consulta de novo apenas os não encontrados.
 
 4. Edite o arquivo `docker-compose.yml` e substitua `stremio-addon.ramondev.site` pelo seu próprio domínio.
 

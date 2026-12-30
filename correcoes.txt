@@ -1,0 +1,7 @@
+# Correções manuais: nome do título na lista=código do IMDb
+# Valem mais que as buscas automáticas. Linhas com # são ignoradas.
+Batalha dos Drones=tt2936390
+Godzilla Ressurge=tt4262980
+Jorginho Guinle So Se Vive uma Vez=tt10181964
+Paulinho Gogó em Top Love - Só e Bem Acompanhado=tt32263211
+Um Ano Inesquecível: Outuno=tt27856735

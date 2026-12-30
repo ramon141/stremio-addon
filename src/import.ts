@@ -1,10 +1,10 @@
-import { createReadStream, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
-import { MAX_CONSECUTIVE_ERRORS, NOT_FOUND_FILE, PROGRESS_EVERY, ProviderName } from "./constants.ts";
+import { CORRECTIONS_FILE, MANUAL_SOURCE, MAX_CONSECUTIVE_ERRORS, NOT_FOUND_FILE, PROGRESS_EVERY, ProviderName } from "./constants.ts";
 import { databasePath, openDatabase } from "./db.ts";
-import { createGrouper, parseEntry } from "./parse.ts";
+import { createGrouper, normalize, parseCorrections, parseEntry } from "./parse.ts";
 import { createProviders, ProviderDisabled, type Provider, type Query } from "./providers.ts";
 
 interface Job extends Query {
@@ -13,10 +13,10 @@ interface Job extends Query {
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { limit: { type: "string" } },
+  options: { limit: { type: "string" }, retry: { type: "boolean" } },
 });
 const playlist = positionals[0];
-if (!playlist) throw new Error("Uso: npm run import -- caminho/da/lista.m3u [--limit 100]");
+if (!playlist) throw new Error("Uso: npm run import -- caminho/da/lista.m3u [--limit 100] [--retry]");
 
 const providers = createProviders(process.env);
 if (providers.length === 0) throw new Error("Nenhuma chave configurada no arquivo .env");
@@ -52,11 +52,24 @@ if (streams === 0) {
 }
 db.exec("COMMIT");
 
-const known = new Set(db.prepare("SELECT key FROM titles").all().map((row) => String(row.key)));
-const pending = [...jobs.values()].filter((job) => !known.has(job.key)).slice(0, Number(values.limit ?? Infinity));
+const saveTitle = db.prepare("INSERT OR REPLACE INTO titles VALUES (?, ?, ?, ?)");
+const corrections = existsSync(CORRECTIONS_FILE)
+  ? parseCorrections(readFileSync(CORRECTIONS_FILE, "utf8"))
+  : new Map<string, string>();
+for (const job of jobs.values()) {
+  const imdbId = corrections.get(normalize(job.title));
+  if (imdbId) saveTitle.run(job.key, job.title, imdbId, MANUAL_SOURCE);
+}
+
+// Por padrão consulta só títulos novos; com --retry, só os que não foram encontrados antes.
+const saved = new Map(
+  db.prepare("SELECT key, imdb_id FROM titles").all().map((row) => [String(row.key), row.imdb_id !== null]),
+);
+const pending = [...jobs.values()]
+  .filter((job) => (values.retry ? saved.get(job.key) === false : !saved.has(job.key)))
+  .slice(0, Number(values.limit ?? Infinity));
 console.log(JSON.stringify({ videos: streams, titulos: jobs.size, aConsultar: pending.length }));
 
-const saveTitle = db.prepare("INSERT OR REPLACE INTO titles VALUES (?, ?, ?, ?)");
 const found: Record<ProviderName, number> = {
   [ProviderName.Tmdb]: 0,
   [ProviderName.Tvdb]: 0,

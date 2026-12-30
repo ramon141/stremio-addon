@@ -24,6 +24,8 @@ export const MAX_CONSECUTIVE_ERRORS = 10;
 export const PROGRESS_EVERY = 500;
 
 export const DEFAULT_DB_PATH = "data/addon.db";
+export const CORRECTIONS_FILE = "correcoes.txt";
+export const MANUAL_SOURCE = "manual";
 export const NOT_FOUND_FILE = "nao-encontrados.txt";
 export const DEFAULT_PORT = 7000;
 export const MANIFEST_URL = "https://stremio-addon.ramondev.site/manifest.json";

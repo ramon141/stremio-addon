@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Language } from "./constants.ts";
-import { createGrouper, parseEntry, type Item } from "./parse.ts";
+import { createGrouper, parseCorrections, parseEntry, type Item } from "./parse.ts";
 
 const entry = (name: string, path: string, logo = ""): Item => {
   const item = parseEntry(`#EXTINF:-1 tvg-name="${name}" tvg-logo="${logo}" group-title="X",${name}`, `http://h/${path}/u/p/1.mp4`);
@@ -28,4 +28,9 @@ test("variações do mesmo título viram uma consulta", () => {
   const first = key(entry("Apenas um Show S01E01", "series", logo));
   assert.equal(key(entry("Apenas um Sho S01E02", "series", logo)), first);
   assert.equal(key(entry("APENAS UM SHOW [L] S01E03", "series")), first);
+});
+
+test("correções manuais e marca de remake", () => {
+  assert.equal(entry("Meia Noite e um (Remake)", "movie").title, "Meia Noite e um");
+  assert.deepEqual([...parseCorrections("# x=tt1\nO Título: A=tt123\r\n")], [["o titulo a", "tt123"]]);
 });
