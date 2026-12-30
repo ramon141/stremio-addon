@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Language } from "./constants.ts";
-import { createGrouper, parseCorrections, parseEntry, type Item } from "./parse.ts";
+import { createGrouper, parseChannel, parseCorrections, parseEntry, type Item } from "./parse.ts";
 
 const entry = (name: string, path: string, logo = ""): Item => {
   const item = parseEntry(`#EXTINF:-1 tvg-name="${name}" tvg-logo="${logo}" group-title="X",${name}`, `http://h/${path}/u/p/1.mp4`);
@@ -33,4 +33,13 @@ test("variações do mesmo título viram uma consulta", () => {
 test("correções manuais e marca de remake", () => {
   assert.equal(entry("Meia Noite e um (Remake)", "movie").title, "Meia Noite e um");
   assert.deepEqual([...parseCorrections("# x=tt1\nO Título: A=tt123\r\n")], [["o titulo a", "tt123"]]);
+});
+
+test("qualidades do mesmo canal se juntam", () => {
+  const channel = (name: string) =>
+    parseChannel(`#EXTINF:-1 tvg-name="${name}" group-title="Canais | Notícias",${name}`, "http://h/u/p/1");
+  const full = channel("CNN Brasil FHD [H265]");
+  assert.deepEqual([full?.name, full?.quality, full?.category], ["CNN Brasil", "FHD H265", "Notícias"]);
+  assert.equal(channel("CNN Brasil SD")?.id, full?.id);
+  assert.notEqual(channel("Telecine+")?.id, channel("Telecine")?.id);
 });

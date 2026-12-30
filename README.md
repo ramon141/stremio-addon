@@ -4,7 +4,7 @@ Este é um addon para o Stremio que fornece streams para filmes e séries.
 
 ## Sobre o Projeto
 
-Este addon importa uma lista M3U para um banco SQLite e disponibiliza streams para o Stremio baseado nos IDs do IMDb.
+Este addon importa uma lista M3U para um banco SQLite. Filmes e séries são encontrados pelos IDs do IMDb; canais ao vivo aparecem em um catálogo próprio. Depois de importar, reinicie o addon para atualizar as categorias.
 
 ## Requisitos
 

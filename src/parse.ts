@@ -1,4 +1,4 @@
-import { Language, MediaType } from "./constants.ts";
+import { CHANNEL_GROUP, CHANNEL_ID_PREFIX, DEFAULT_QUALITY, Language, MediaType } from "./constants.ts";
 
 export interface Item {
   type: MediaType;
@@ -22,6 +22,35 @@ export function normalize(text: string): string {
     .replace(/&/g, " e ")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+}
+
+export interface Channel {
+  id: string;
+  name: string;
+  category: string;
+  logo: string | null;
+  quality: string;
+  url: string;
+}
+
+const QUALITY = /\s+(SD|HD|FHD|4K)(?=\s|$)|\s*\[([^\]]*)\]/gi;
+
+/** As várias qualidades de um canal compartilham o mesmo id. */
+export function parseChannel(info: string, url: string): Channel | null {
+  const raw = info.match(/tvg-name="(.*?)"(?= [\w-]+=|,)/)?.[1];
+  const group = info.match(/group-title="([^"]*)"/)?.[1];
+  if (!raw || !url || !group?.startsWith(CHANNEL_GROUP)) return null;
+
+  const name = raw.replace(QUALITY, "").trim();
+  if (!normalize(name)) return null;
+  return {
+    id: CHANNEL_ID_PREFIX + normalize(name.replace(/\+/g, " plus")).replace(/ /g, "-"),
+    name,
+    category: group.split("|").at(-1)?.trim() || CHANNEL_GROUP,
+    logo: info.match(/tvg-logo="([^"]+)"/)?.[1] ?? null,
+    quality: [...raw.matchAll(QUALITY)].map((match) => match[1] ?? match[2]).join(" ") || DEFAULT_QUALITY,
+    url,
+  };
 }
 
 /** Retorna null para canais ao vivo e linhas inválidas. */

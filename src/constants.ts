@@ -7,6 +7,13 @@ export type Language = (typeof Language)[keyof typeof Language];
 export const ProviderName = { Tmdb: "tmdb", Tvdb: "tvdb", Omdb: "omdb" } as const;
 export type ProviderName = (typeof ProviderName)[keyof typeof ProviderName];
 
+export const CHANNEL_TYPE = "tv" as const;
+export const CHANNEL_ID_PREFIX = "tv:";
+export const CHANNEL_GROUP = "Canais";
+export const CHANNEL_CATALOG_ID = "canais";
+export const CHANNEL_PAGE_SIZE = 100;
+export const DEFAULT_QUALITY = "SD";
+
 export const ApiUrl = {
   Tmdb: "https://api.themoviedb.org/3",
   Tvdb: "https://api4.thetvdb.com/v4",

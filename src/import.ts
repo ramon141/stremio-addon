@@ -4,7 +4,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { CORRECTIONS_FILE, MANUAL_SOURCE, MAX_CONSECUTIVE_ERRORS, NOT_FOUND_FILE, PROGRESS_EVERY, ProviderName } from "./constants.ts";
 import { databasePath, openDatabase } from "./db.ts";
-import { createGrouper, normalize, parseCorrections, parseEntry } from "./parse.ts";
+import { createGrouper, normalize, parseChannel, parseCorrections, parseEntry } from "./parse.ts";
 import { createProviders, ProviderDisabled, type Provider, type Query } from "./providers.ts";
 
 interface Job extends Query {
@@ -28,16 +28,24 @@ const groupKey = createGrouper();
 const insertStream = db.prepare("INSERT INTO streams VALUES (?, ?, ?, ?, ?, ?)");
 
 // Os vídeos são regravados a cada importação; os códigos já descobertos são reaproveitados.
+const insertChannel = db.prepare("INSERT INTO channels VALUES (?, ?, ?, ?, ?, ?)");
 let streams = 0;
+let channels = 0;
 let info = "";
-db.exec("BEGIN; DELETE FROM streams");
+db.exec("BEGIN; DELETE FROM streams; DELETE FROM channels");
 for await (const line of createInterface({ input: createReadStream(playlist), crlfDelay: Infinity })) {
   if (line.startsWith("#EXTINF")) {
     info = line;
     continue;
   }
-  const item = info && !line.startsWith("#") ? parseEntry(info, line.trim()) : null;
+  if (!info || line.startsWith("#")) continue;
+  const item = parseEntry(info, line.trim());
+  const channel = item ? null : parseChannel(info, line.trim());
   info = "";
+  if (channel) {
+    insertChannel.run(channel.id, channel.name, channel.category, channel.logo, channel.quality, channel.url);
+    channels++;
+  }
   if (!item) continue;
   const key = groupKey(item);
   const job = jobs.get(key) ?? { key, type: item.type, title: item.title, year: item.year, posters: new Set<string>() };
@@ -46,9 +54,9 @@ for await (const line of createInterface({ input: createReadStream(playlist), cr
   insertStream.run(key, item.season, item.episode, item.language, item.title, item.url);
   streams++;
 }
-if (streams === 0) {
+if (streams === 0 && channels === 0) {
   db.exec("ROLLBACK");
-  throw new Error("Nenhum filme ou série na lista; banco mantido como estava.");
+  throw new Error("Nada reconhecido na lista; banco mantido como estava.");
 }
 db.exec("COMMIT");
 
@@ -68,7 +76,7 @@ const saved = new Map(
 const pending = [...jobs.values()]
   .filter((job) => (values.retry ? saved.get(job.key) === false : !saved.has(job.key)))
   .slice(0, Number(values.limit ?? Infinity));
-console.log(JSON.stringify({ videos: streams, titulos: jobs.size, aConsultar: pending.length }));
+console.log(JSON.stringify({ videos: streams, canais: channels, titulos: jobs.size, aConsultar: pending.length }));
 
 const found: Record<ProviderName, number> = {
   [ProviderName.Tmdb]: 0,
