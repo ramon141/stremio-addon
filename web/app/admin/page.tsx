@@ -49,9 +49,16 @@ export default function Page() {
     setSending(false);
   }
 
+  async function refreshNow() {
+    setSending(true);
+    setFailure(await sendPlaylist(Route.Refresh));
+    await refresh();
+    setSending(false);
+  }
+
   const headline = sending
     ? "Enviando a lista, não feche a página"
-    : (status?.step ?? "Conectando ao addon");
+    : (status?.step ?? "Conectando");
 
   return (
     <main className="mx-auto max-w-3xl px-5 pb-16 pt-10 sm:pt-16">
@@ -87,6 +94,32 @@ export default function Page() {
           <dt className="mt-1 text-muted">não encontrados</dt>
         </div>
       </dl>
+
+      {status && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-white p-5 sm:px-8">
+          <div>
+            <p className="font-medium">
+              {status.automatic ? "Atualização automática a cada 24 horas" : "Atualização automática desligada"}
+            </p>
+            <p className="text-muted">
+              {status.updatedAt
+                ? `Lista recebida em ${new Date(status.updatedAt).toLocaleString("pt-BR")}`
+                : "Nenhuma lista recebida por aqui ainda"}
+              {!status.automatic && ". Importe por um link para ligar."}
+            </p>
+          </div>
+          {status.automatic && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={refreshNow}
+              className={`rounded-full bg-ink px-6 py-2.5 font-semibold text-white disabled:bg-line disabled:text-muted ${focusRing}`}
+            >
+              Atualizar agora
+            </button>
+          )}
+        </div>
+      )}
 
       <form onSubmit={submit} className="rounded-3xl border border-line bg-white p-5 sm:p-8">
         <fieldset disabled={busy} className="disabled:opacity-60">

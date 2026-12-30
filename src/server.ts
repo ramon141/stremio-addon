@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { handleAccess } from "./access.ts";
-import { handleAdmin } from "./admin.ts";
+import { handleAdmin, scheduleRefresh } from "./admin.ts";
 import { createApi } from "./api.ts";
 import { DEFAULT_PORT } from "./constants.ts";
 import { openDatabase } from "./db.ts";
@@ -10,6 +10,8 @@ import { serveStatic } from "./static.ts";
 const db = openDatabase();
 const api = createApi(db);
 const port = Number(process.env.PORT || DEFAULT_PORT);
+
+scheduleRefresh(api.reset);
 
 createServer((request, response) => {
   // A administração vem primeiro porque tem a própria senha.

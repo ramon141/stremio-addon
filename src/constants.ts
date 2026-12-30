@@ -44,6 +44,7 @@ export const AdminRoute = {
   Status: "/admin/status",
   Upload: "/admin/upload",
   Url: "/admin/url",
+  Refresh: "/admin/refresh",
 } as const;
 export const ADMIN_HEADER = "x-admin";
 export const PLAYLIST_FILE = "lista.m3u";
@@ -52,3 +53,7 @@ export const PLAYLIST_USER_AGENT = "VLC/3.0.20";
 export const MAX_PLAYLIST_BYTES = 300 * 1024 * 1024;
 export const MAX_URL_BODY_BYTES = 8 * 1024;
 export const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
+export const PLAYLIST_LINK_FILE = "lista-link.txt";
+export const REFRESH_INTERVAL_MS = 24 * 60 * 60_000;
+export const REFRESH_RETRY_MS = 60 * 60_000;
+export const REFRESH_CHECK_MS = 60_000;

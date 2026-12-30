@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { open, rename, rm } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
@@ -18,7 +18,11 @@ import {
   MAX_URL_BODY_BYTES,
   PLAYLIST_FILE,
   PLAYLIST_HEADER,
+  PLAYLIST_LINK_FILE,
   PLAYLIST_USER_AGENT,
+  REFRESH_CHECK_MS,
+  REFRESH_INTERVAL_MS,
+  REFRESH_RETRY_MS,
 } from "./constants.ts";
 import { databasePath } from "./db.ts";
 import { serveStatic } from "./static.ts";
@@ -44,6 +48,27 @@ class UserError extends Error {}
 
 const state: ImportState = { running: false, step: "Nenhuma importação em andamento", error: null, progress: {} };
 const digest = (text: string): Buffer => createHash("sha256").update(text).digest();
+
+const dataFile = (name: string): string => join(dirname(databasePath()), name);
+let lastAttempt = 0;
+
+function savedLink(): string | null {
+  try {
+    return readFileSync(dataFile(PLAYLIST_LINK_FILE), "utf8").trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Data em que a lista guardada foi recebida. */
+function listUpdatedAt(): number | null {
+  return statSync(dataFile(PLAYLIST_FILE), { throwIfNoEntry: false })?.mtimeMs ?? null;
+}
+
+/** Vencida após o intervalo; se a última tentativa falhou, espera antes de repetir. */
+export function isRefreshDue(updatedAt: number | null, attemptedAt: number, now: number): boolean {
+  return now - (updatedAt ?? 0) >= REFRESH_INTERVAL_MS && now - attemptedAt >= REFRESH_RETRY_MS;
+}
 
 function authorized(request: IncomingMessage, password: string): boolean {
   const encoded = request.headers.authorization?.replace(/^Basic /, "") ?? "";
@@ -93,7 +118,7 @@ async function download(address: string): Promise<Readable> {
 }
 
 async function save(source: Readable): Promise<string> {
-  const target = join(dirname(databasePath()), PLAYLIST_FILE);
+  const target = dataFile(PLAYLIST_FILE);
   const partial = `${target}.parcial`;
   try {
     await pipeline(source, limit(MAX_PLAYLIST_BYTES), createWriteStream(partial));
@@ -147,15 +172,42 @@ function summary(db: DatabaseSync): object {
     .get()!;
 }
 
-async function receive(request: IncomingMessage, isUrl: boolean, onListSaved: () => void): Promise<void> {
+async function receive(source: () => Promise<Readable>, onListSaved: () => void): Promise<void> {
   Object.assign(state, { running: true, step: "Recebendo a lista", error: null, progress: {} });
   try {
-    const source = isUrl ? await download((await readText(request, MAX_URL_BODY_BYTES)).trim()) : request;
-    startImport(await save(source), onListSaved);
+    startImport(await save(await source()), onListSaved);
   } catch (error) {
-    Object.assign(state, { running: false, step: "Importação não iniciada" });
+    const message = error instanceof UserError ? error.message : "Falha ao receber a lista.";
+    Object.assign(state, { running: false, step: "Importação não iniciada", error: message });
     throw error;
   }
+}
+
+/** O link só é guardado depois que a lista dele chegou inteira; arquivo enviado desliga a atualização. */
+async function receiveFrom(request: IncomingMessage, path: string, onListSaved: () => void): Promise<void> {
+  if (path === AdminRoute.Upload) {
+    await receive(async () => request, onListSaved);
+    rmSync(dataFile(PLAYLIST_LINK_FILE), { force: true });
+    return;
+  }
+  const link =
+    path === AdminRoute.Url ? (await readText(request, MAX_URL_BODY_BYTES)).trim() : savedLink();
+  if (!link) throw new UserError("Nenhum link cadastrado.");
+  lastAttempt = Date.now();
+  await receive(() => download(link), onListSaved);
+  writeFileSync(dataFile(PLAYLIST_LINK_FILE), link, { mode: 0o600 });
+}
+
+/** Baixa de novo a lista do link cadastrado quando ela vence. */
+export function scheduleRefresh(onListSaved: () => void): void {
+  const check = (): void => {
+    const link = savedLink();
+    if (!link || state.running || !isRefreshDue(listUpdatedAt(), lastAttempt, Date.now())) return;
+    lastAttempt = Date.now();
+    receive(() => download(link), onListSaved).catch((error: Error) => console.log(error.message));
+  };
+  check();
+  setInterval(check, REFRESH_CHECK_MS);
 }
 
 /** Retorna false quando a rota não é da administração. */
@@ -180,12 +232,12 @@ export function handleAdmin(
   }
 
   if (request.method === "GET" && path === AdminRoute.Status) {
-    send(response, 200, { ...state, summary: summary(db) });
+    send(response, 200, { ...state, summary: summary(db), automatic: savedLink() !== null, updatedAt: listUpdatedAt() });
   } else if (request.method === "GET") {
     void serveStatic(response, path, true);
   } else if (
     request.method === "POST" &&
-    (path === AdminRoute.Upload || path === AdminRoute.Url) &&
+    (path === AdminRoute.Upload || path === AdminRoute.Url || path === AdminRoute.Refresh) &&
     request.headers[ADMIN_HEADER]
   ) {
     // O cabeçalho próprio impede que outro site envie listas usando a sua senha salva.
@@ -193,7 +245,7 @@ export function handleAdmin(
       send(response, 409, { error: "Já existe uma importação em andamento." });
       return true;
     }
-    receive(request, path === AdminRoute.Url, onListSaved).then(
+    receiveFrom(request, path, onListSaved).then(
       () => send(response, 202, {}),
       (error: Error) => {
         console.log(error.message);

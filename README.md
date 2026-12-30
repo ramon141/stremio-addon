@@ -34,7 +34,7 @@ npm ci && npm run build && npm start
 
 - `/` — site
 - `/tv.html` — versão para TVs antigas (usada pelo app em `tv/`)
-- `/admin` — enviar uma lista M3U ou informar o link
+- `/admin` — enviar uma lista M3U ou informar o link; lista de link é atualizada a cada 24h ou pelo botão "Atualizar agora"
 
 ## Lista
 
