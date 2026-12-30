@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { createReadStream, createWriteStream, readFileSync } from "node:fs";
-import { open, rename, rm } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { open, readFile, rename, rm } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, join } from "node:path";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -42,7 +42,14 @@ interface ImportState {
 class UserError extends Error {}
 
 const state: ImportState = { running: false, step: "Nenhuma importação em andamento", error: null, progress: {} };
-const page = readFileSync(new URL("./admin.html", import.meta.url));
+const webRoot = fileURLToPath(new URL("../web/out", import.meta.url));
+const contentTypes: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".woff2": "font/woff2",
+  ".ico": "image/x-icon",
+};
 const digest = (text: string): Buffer => createHash("sha256").update(text).digest();
 
 function authorized(request: IncomingMessage, password: string): boolean {
@@ -158,6 +165,20 @@ async function receive(request: IncomingMessage, isUrl: boolean, onListSaved: ()
   }
 }
 
+/** Entrega a interface gerada pelo Next, sem sair da pasta dela. */
+async function sendFile(response: ServerResponse, path: string): Promise<void> {
+  const relative = path.slice(AdminRoute.Page.length).replace(/^\/+/, "") || "index.html";
+  const file = resolve(webRoot, relative);
+  try {
+    if (!file.startsWith(webRoot + sep)) throw new Error("fora da pasta");
+    const content = await readFile(file);
+    response.writeHead(200, { "Content-Type": contentTypes[extname(file)] ?? "application/octet-stream" });
+    response.end(content);
+  } catch {
+    send(response, 404, { error: "Página não encontrada. A interface foi gerada?" });
+  }
+}
+
 /** Retorna false quando a rota não é da administração. */
 export function handleAdmin(
   request: IncomingMessage,
@@ -166,7 +187,7 @@ export function handleAdmin(
   onListSaved: () => void,
 ): boolean {
   const path = request.url?.split("?")[0] ?? "";
-  if (!Object.values(AdminRoute).some((route) => route === path)) return false;
+  if (path !== AdminRoute.Page && !path.startsWith(`${AdminRoute.Page}/`)) return false;
 
   const password = process.env.ADMIN_PASSWORD;
   if (!password) {
@@ -179,12 +200,15 @@ export function handleAdmin(
     return true;
   }
 
-  if (request.method === "GET" && path === AdminRoute.Page) {
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    response.end(page);
-  } else if (request.method === "GET" && path === AdminRoute.Status) {
+  if (request.method === "GET" && path === AdminRoute.Status) {
     send(response, 200, { ...state, summary: summary(db) });
-  } else if (request.method === "POST" && request.headers[ADMIN_HEADER]) {
+  } else if (request.method === "GET") {
+    void sendFile(response, path);
+  } else if (
+    request.method === "POST" &&
+    (path === AdminRoute.Upload || path === AdminRoute.Url) &&
+    request.headers[ADMIN_HEADER]
+  ) {
     // O cabeçalho próprio impede que outro site envie listas usando a sua senha salva.
     if (state.running) {
       send(response, 409, { error: "Já existe uma importação em andamento." });

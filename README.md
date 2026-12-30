@@ -93,6 +93,8 @@ Sem Docker (Node 24+): `npm run import -- caminho/lista.m3u`. Os títulos não i
 
 Defina `ADMIN_PASSWORD` no `.env` e acesse `/admin` (qualquer usuário, essa senha) para enviar uma lista M3U ou informar o link dela. Sem a senha, a página fica desativada.
 
+Sem Docker, gere a interface uma vez com `npm run build`.
+
 ## Executando o Projeto
 
 Para iniciar o projeto, execute:

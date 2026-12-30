@@ -6,7 +6,8 @@
     "start": "node --env-file-if-exists=.env src/addon.ts",
     "import": "node --env-file-if-exists=.env src/import.ts",
     "test": "node --test",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "build": "npm --prefix web ci && npm --prefix web run build"
   },
   "keywords": [],
   "author": "",

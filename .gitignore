@@ -6,3 +6,10 @@ all.json
 .env
 data/
 .playwright-mcp/
+!web/package.json
+!web/package-lock.json
+!web/tsconfig.json
+.next/
+web/out/
+next-env.d.ts
+*.tsbuildinfo

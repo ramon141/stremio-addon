@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --color-studio: #eef1f6;
+  --color-ink: #16213a;
+  --color-muted: #57627a;
+  --color-line: #d5dbe6;
+  --color-signal: #2346c9;
+  --color-onair: #d92d3a;
+  --font-display: var(--font-bricolage), sans-serif;
+  --font-sans: var(--font-figtree), sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* Barras de teste de TV: a assinatura da página e o preenchimento do progresso. */
+.color-bars {
+  background: linear-gradient(90deg, #c9ced6 0 14.3%, #f2c700 0 28.6%, #12b5c9 0 42.9%, #2bac4a 0 57.2%,
+    #c43fa6 0 71.5%, #d92d3a 0 85.8%, #2346c9 0);
+}
