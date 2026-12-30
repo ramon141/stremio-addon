@@ -15,3 +15,4 @@ next-env.d.ts
 *.tsbuildinfo
 !tv/appinfo.json
 dist/
+web/public/mpegts.js

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build"
+    "build": "next build",
+    "prebuild": "cp node_modules/mpegts.js/dist/mpegts.js public/mpegts.js"
   },
   "dependencies": {
     "motion": "^15.0.3",
