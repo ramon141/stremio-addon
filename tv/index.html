@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Sua programação</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; background: #eef1f6; color: #16213a; font: 32px sans-serif; text-align: center; padding-top: 25vh; }
+    input { font: inherit; width: 60%; padding: 16px; border: 3px solid #d5dbe6; border-radius: 12px; }
+    button { font: inherit; margin: 32px 8px; padding: 16px 40px; border: 0; border-radius: 40px; background: #16213a; color: #fff; }
+    input:focus, button:focus { outline: 5px solid #2346c9; }
+  </style>
+</head>
+<body>
+  <h1>Sua programação</h1>
+  <form id="form">
+    <p><label for="address">Endereço do seu site</label></p>
+    <input id="address" type="url" required>
+    <div><button>Entrar</button></div>
+  </form>
+  <p id="wait"></p>
+  <script>
+    var KEY = "endereco";
+    var DEFAULT_ADDRESS = "https://stremio-addon.ramondev.site/";
+    var DELAY_MS = 4000;
+    var input = document.getElementById("address");
+    var saved = localStorage.getItem(KEY);
+    var timer;
+    input.value = saved || DEFAULT_ADDRESS;
+    function open() { location.href = input.value; }
+    document.getElementById("form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      localStorage.setItem(KEY, input.value);
+      open();
+    });
+    // Com endereço salvo entra sozinho; qualquer tecla cancela para trocar o endereço.
+    if (saved) {
+      document.getElementById("wait").textContent = "Abrindo... aperte qualquer botão para trocar o endereço.";
+      timer = setTimeout(open, DELAY_MS);
+      document.addEventListener("keydown", function () {
+        clearTimeout(timer);
+        document.getElementById("wait").textContent = "";
+      });
+    }
+    input.focus();
+  </script>
+</body>
+</html>

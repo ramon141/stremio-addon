@@ -1,5 +1,6 @@
 "use client";
 
+import { enableRemote } from "../lib/remote";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useEffect, useState } from "react";
 import { Browse } from "../components/site/Browse";
@@ -46,6 +47,7 @@ function SearchRail({ kind, search, onOpen, onAll }: { kind: Kind; search: strin
 }
 
 export default function Page() {
+  useEffect(enableRemote, []);
   const [tab, setTab] = useState<Tab>(HOME);
   const [category, setCategory] = useState("");
   const [text, setText] = useState("");

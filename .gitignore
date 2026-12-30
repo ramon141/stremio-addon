@@ -13,3 +13,5 @@ data/
 web/out/
 next-env.d.ts
 *.tsbuildinfo
+!tv/appinfo.json
+dist/
