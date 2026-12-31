@@ -26,6 +26,7 @@ export function openDatabase(path = databasePath()): DatabaseSync {
       id TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL,
       logo TEXT, quality TEXT NOT NULL, url TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS saved (list TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (list, id));
     CREATE INDEX IF NOT EXISTS channels_id ON channels (id);
     CREATE INDEX IF NOT EXISTS titles_imdb ON titles (imdb_id);
     CREATE INDEX IF NOT EXISTS streams_key ON streams (key, season, episode);

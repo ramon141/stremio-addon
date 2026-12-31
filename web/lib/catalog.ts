@@ -6,7 +6,10 @@ export const ApiRoute = {
   Home: "/api/home", // GET -> Home
   Browse: "/api/browse", // GET ?kind&category&search&skip -> Browse
   Detail: "/api/detail", // GET ?id -> Detail
+  Saved: "/api/saved", // GET -> Saved; POST ?list&id&on=1|0 -> Saved
 } as const;
+export const SavedList = { Favorites: "favorites", Recent: "recent" } as const;
+export type SavedList = (typeof SavedList)[keyof typeof SavedList];
 export const PAGE_SIZE = 60;
 
 export interface Card {
@@ -38,6 +41,11 @@ export interface Browse {
   items: Card[];
   total: number;
   categories: string[];
+}
+
+export interface Saved {
+  favorites: Card[];
+  recent: Card[];
 }
 
 export interface PlaySource {

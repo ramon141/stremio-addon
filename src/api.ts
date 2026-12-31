@@ -16,6 +16,7 @@ import {
 } from "../web/lib/catalog.ts";
 import { ApiUrl, CHANNEL_ID_PREFIX, FIRST_CHANNEL_CATEGORIES, Language, REQUEST_TIMEOUT_MS } from "./constants.ts";
 import { normalize } from "./parse.ts";
+import { isSavedList, markSaved, readSaved } from "./saved.ts";
 
 const ROW_SIZE = 20;
 const HERO_SIZE = 6;
@@ -251,7 +252,18 @@ export function createApi(db: DatabaseSync) {
     response.end(JSON.stringify(body));
   }
 
-  async function respond(response: ServerResponse, path: string, query: URLSearchParams): Promise<void> {
+  function saved(response: ServerResponse, method: string | undefined, query: URLSearchParams): void {
+    const list = query.get("list");
+    const id = query.get("id");
+    if (method === "POST") {
+      if (!isSavedList(list) || !id) return send(response, 400, { error: "Pedido inválido." });
+      markSaved(db, list, id, query.get("on") === "1");
+    }
+    send(response, 200, readSaved(db, load().byId));
+  }
+
+  async function respond(request: IncomingMessage, response: ServerResponse, path: string, query: URLSearchParams): Promise<void> {
+    if (path === ApiRoute.Saved) return saved(response, request.method, query);
     if (path === ApiRoute.Home) return send(response, 200, await home());
     if (path === ApiRoute.Browse) return send(response, 200, browse(query));
     const found = path === ApiRoute.Detail ? await detail(query.get("id") ?? "") : null;
@@ -268,7 +280,7 @@ export function createApi(db: DatabaseSync) {
     handle(request: IncomingMessage, response: ServerResponse): boolean {
       const [path, ...query] = (request.url ?? "").split("?");
       if (!path.startsWith("/api/")) return false;
-      respond(response, path, new URLSearchParams(query.join("?"))).catch((error: Error) => {
+      respond(request, response, path, new URLSearchParams(query.join("?"))).catch((error: Error) => {
         console.log(error.message);
         if (!response.headersSent) send(response, 500, { error: "Falha ao ler o catálogo." });
       });

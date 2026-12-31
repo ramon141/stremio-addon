@@ -13,8 +13,11 @@
   var CHOOSE_MS = 350;
   var OSD_MS = 5000;
   var STALL_MS = 40000;
-  var RECENT = "tv:recentes";
-  var MY_LIST = "tv:lista";
+  var RECENT = "recent";
+  var MY_LIST = "favorites";
+  // Listas que ficavam só no aparelho: são enviadas ao servidor uma única vez.
+  var LOCAL_LISTS = [["favorites", "tv:lista"], ["recent", "tv:recentes"]];
+  var lists = { favorites: [], recent: [] };
   var byId = function (id) { return document.getElementById(id); };
   var tab = "home";
   var lastFocus = null;
@@ -66,21 +69,44 @@
     node.appendChild(el("span", "name", card.name));
     return node;
   }
-  function saved(key) {
-    try { return JSON.parse(localStorage.getItem(key)) || []; } catch (error) { return []; }
+  // Favoritos e assistidos ficam no servidor: valem para a TV, o computador e o celular.
+  function mark(list, id, on) {
+    var query = "list=" + list + "&id=" + encodeURIComponent(id) + "&on=" + (on ? 1 : 0);
+    return fetch("/api/saved?" + query, { method: "POST", credentials: "same-origin" }).then(function (response) {
+      if (!response.ok) throw new Error(response.status);
+      return response.json();
+    }).then(function (data) { lists = data; });
   }
-  function keep(key, card) {
-    var list = saved(key).filter(function (item) { return item.id !== card.id; });
-    list.unshift({ id: card.id, kind: card.kind, name: card.name, poster: card.poster, category: card.category });
-    localStorage.setItem(key, JSON.stringify(list.slice(0, 30)));
+  function keep(list, card) {
+    lists[list] = [card].concat(lists[list].filter(function (item) { return item.id !== card.id; }));
+    mark(list, card.id, true).catch(function () {});
+  }
+  function sendLocalLists() {
+    var queue = Promise.resolve();
+    LOCAL_LISTS.forEach(function (entry) {
+      var items = [];
+      try { items = JSON.parse(localStorage.getItem(entry[1])) || []; } catch (error) { return; }
+      // Do mais antigo para o mais novo, para manter a ordem.
+      items.reverse().forEach(function (item) {
+        queue = queue.then(function () { return mark(entry[0], item.id, true); });
+      });
+      queue = queue.then(function () { localStorage.removeItem(entry[1]); });
+    });
+    return queue;
+  }
+  function isFavorite(card) {
+    return lists.favorites.some(function (item) { return item.id === card.id; });
+  }
+  function favoriteLabel(card) {
+    return isFavorite(card) ? "★ Favorito" : "☆ Favoritar";
   }
   function listButton(card) {
-    var has = function () { return saved(MY_LIST).some(function (item) { return item.id === card.id; }); };
-    var label = function () { return has() ? "★ Favorito" : "☆ Favoritar"; };
-    var node = button("pill", label(), function () {
-      if (has()) localStorage.setItem(MY_LIST, JSON.stringify(saved(MY_LIST).filter(function (item) { return item.id !== card.id; })));
-      else keep(MY_LIST, card);
-      node.textContent = label();
+    var node = button("pill", favoriteLabel(card), function () {
+      if (isFavorite(card)) {
+        lists.favorites = lists.favorites.filter(function (item) { return item.id !== card.id; });
+        mark(MY_LIST, card.id, false).catch(function () {});
+      } else keep(MY_LIST, card);
+      node.textContent = favoriteLabel(card);
     });
     return node;
   }
@@ -136,8 +162,17 @@
     box.appendChild(grid);
   }
   function showFavorites(box) {
-    var favorites = saved(MY_LIST);
-    var recent = saved(RECENT);
+    var current = ++request;
+    byId("back").focus();
+    get("/api/saved", function (data) {
+      if (current !== request) return;
+      lists = data;
+      drawFavorites(box);
+    });
+  }
+  function drawFavorites(box) {
+    var favorites = lists.favorites;
+    var recent = lists.recent;
     if (favorites.length) cardGrid(box, favorites);
     else box.appendChild(el("p", "notice", "Nenhum favorito ainda. Abra um canal, filme ou série e escolha Favoritar."));
     if (recent.length) {
@@ -267,7 +302,12 @@
       data.sources.forEach(function (source) {
         actions.appendChild(button("pill", "▶ " + source.label, function () { play(data, source, data.name, null); }));
       });
-      actions.appendChild(listButton(data));
+      var favorite = listButton(data);
+      actions.appendChild(favorite);
+      get("/api/saved", function (saved) {
+        lists = saved;
+        if (favorite.isConnected) favorite.textContent = favoriteLabel(data);
+      });
       if (data.seasons.length) showSeasons(box, data);
       var first = box.querySelector("button");
       if (first) first.focus();
@@ -495,4 +535,5 @@
   });
 
   byId("back").onclick = function () { show("home"); };
+  sendLocalLists().catch(function () {});
   show("home");
