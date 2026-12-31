@@ -185,7 +185,7 @@ export default function Page() {
       <header
         className={`fixed inset-x-0 top-0 z-30 flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 transition-colors sm:px-10 ${scrolled || tab !== HOME || search ? "bg-white/90 shadow-sm backdrop-blur-xl" : "bg-linear-to-b from-white from-30% via-white/80 to-transparent"}`}
       >
-        <button type="button" onClick={() => { setText(""); setSearch(""); go(HOME); }} className={`rounded-lg text-left ${focusRing}`}>
+        <button type="button" onClick={() => { setText(""); setSearch(""); go(HOME); }} className={`flex items-center gap-2 rounded-lg ${focusRing}`}>
           <img src="/logo.svg" alt="" className="size-10" />
           <span className="font-display text-xl font-bold tracking-tight">Olga<span className="text-signal">TV</span></span>
         </button>

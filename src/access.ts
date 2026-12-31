@@ -96,7 +96,7 @@ export function handleAccess(request: IncomingMessage, response: ServerResponse)
     return true;
   }
   // Destino depois de entrar: só as duas telas conhecidas, nunca um endereço vindo de fora.
-  const next = path === "/tv.html" || new URLSearchParams(query).get("next") === "tv" ? "tv" : "site";
+  const next = path === "/" || path === "/tv.html" || new URLSearchParams(query).get("next") === "tv" ? "tv" : "site";
   if (path === LOGIN_PATH) {
     if (request.method === "POST") login(request, response, password, next).catch(() => response.destroy());
     else loginPage(response, 200, next, "");

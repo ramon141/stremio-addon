@@ -19,5 +19,7 @@ createServer((request, response) => {
   if (handleAccess(request, response)) return;
   if (api.handle(request, response)) return;
   if (handlePlay(request, response, db)) return;
-  void serveStatic(response, request.url?.split("?")[0] ?? "/");
+  const path = request.url?.split("?")[0] ?? "/";
+  // O endereço principal abre a mesma tela da TV.
+  void serveStatic(response, path === "/" ? "/tv.html" : path);
 }).listen(port, () => console.log(`Site em http://127.0.0.1:${port}/`));
