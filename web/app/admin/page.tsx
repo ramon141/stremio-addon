@@ -66,8 +66,8 @@ export default function Page() {
         <a href="/" className={`mb-6 inline-block rounded text-sm font-medium text-muted underline-offset-4 hover:underline ${focusRing}`}>
           Voltar para assistir
         </a>
-        <div className="color-bars mb-6 h-2 w-40 rounded-full" aria-hidden />
-        <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">Sua programação</h1>
+        <img src="/logo.svg" alt="" className="mb-4 size-20" />
+        <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">Olga<span className="text-signal">TV</span></h1>
         <p className="mt-3 max-w-xl text-lg text-muted">
           Envie uma lista M3U e os canais, filmes e séries ficam disponíveis para assistir.
         </p>

@@ -141,7 +141,7 @@ export default function Page() {
     if (!hero.length && !rows.length) {
       return (
         <div className="pt-24">
-          <Notice title="Sua programação está vazia" text="Envie uma lista para os filmes, séries e canais aparecerem aqui.">
+          <Notice title="A OlgaTV está vazia" text="Envie uma lista para os filmes, séries e canais aparecerem aqui.">
             <a href="/admin" className={primaryButton}>
               Enviar uma lista
             </a>
@@ -186,8 +186,8 @@ export default function Page() {
         className={`fixed inset-x-0 top-0 z-30 flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 transition-colors sm:px-10 ${scrolled || tab !== HOME || search ? "bg-white/90 shadow-sm backdrop-blur-xl" : "bg-linear-to-b from-white from-30% via-white/80 to-transparent"}`}
       >
         <button type="button" onClick={() => { setText(""); setSearch(""); go(HOME); }} className={`rounded-lg text-left ${focusRing}`}>
-          <span className="color-bars block h-1.5 w-16 rounded-full" aria-hidden />
-          <span className="font-display text-lg font-bold tracking-tight">Sua programação</span>
+          <img src="/logo.svg" alt="" className="size-10" />
+          <span className="font-display text-xl font-bold tracking-tight">Olga<span className="text-signal">TV</span></span>
         </button>
         <nav aria-label="Seções" className="no-scrollbar order-3 flex w-full gap-1 overflow-x-auto lg:order-none lg:w-auto">
           {TABS.map((entry) => (

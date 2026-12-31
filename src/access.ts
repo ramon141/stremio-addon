@@ -12,11 +12,11 @@ export const sessionToken = (password: string): string =>
   createHmac("sha256", password).update(SESSION_COOKIE).digest("base64url");
 
 /**
- * Só os arquivos gerados pelo Next dispensam senha (a administração usa e tem a própria).
+ * Só a logo e os arquivos gerados pelo Next dispensam senha (a administração usa e tem a própria).
  * O caminho precisa já estar normalizado, para que "/_next/../api" não passe por aqui.
  */
 export function isPublicPath(rawPath: string): boolean {
-  return rawPath.startsWith("/_next/") && new URL(rawPath, "http://local").pathname === rawPath;
+  return (rawPath === "/logo.svg" || rawPath.startsWith("/_next/")) && new URL(rawPath, "http://local").pathname === rawPath;
 }
 
 export function hasSession(cookieHeader: string | undefined, password: string): boolean {
@@ -36,18 +36,18 @@ function loginPage(response: ServerResponse, status: number, next: string, messa
   // Compatível com o navegador das TVs antigas (Chromium 68).
   response.end(`<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sua programação</title>
+<title>OlgaTV</title><link rel="icon" type="image/svg+xml" href="/logo.svg">
 <style>
   :root { color-scheme: light; }
   body { margin: 0; padding: 18vh 20px 0; background: #eef1f6; color: #16213a; font: 20px sans-serif; text-align: center; }
-  .bars { width: 140px; height: 10px; margin: 0 auto 24px; border-radius: 8px; background: linear-gradient(90deg,#c9ced6 14%,#f2c700 0,#f2c700 28%,#12b5c9 0,#12b5c9 43%,#2bac4a 0,#2bac4a 57%,#c43fa6 0,#c43fa6 71%,#d92d3a 0,#d92d3a 86%,#2346c9 0); }
+  h1 { margin-top: 8px; } h1 span { color: #4a6cff; }
   input, button { font: inherit; border-radius: 40px; padding: 14px 32px; border: 3px solid #d5dbe6; }
   button { margin-top: 16px; background: #16213a; border-color: #16213a; color: #fff; }
   input:focus, button:focus { outline: none; border-color: #2346c9; box-shadow: 0 0 0 4px rgba(35,70,201,.35); }
   p { color: #d92d3a; min-height: 1.4em; }
   ${next === "tv" ? DARK_STYLE : ""}
 </style></head><body>
-<div class="bars"></div><h1>Sua programação</h1>
+<img src="/logo.svg" alt="" width="120" height="120"><h1>Olga<span>TV</span></h1>
 <form method="post" action="${LOGIN_PATH}?next=${next}">
   <div><input name="senha" type="password" inputmode="numeric" placeholder="Senha de acesso" aria-label="Senha de acesso" required autofocus></div>
   <button>Entrar</button>

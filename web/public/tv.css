@@ -12,9 +12,10 @@ h1, h2, strong { font-family: var(--display); }
 
 header { position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; padding: 1.2rem 3.5rem 1.6rem;
   background: linear-gradient(var(--studio) 40%, rgba(13,18,32,0)); }
-.brand { margin-right: 3rem; }
-.brand .bars { width: 4.5rem; height: .4rem; margin-bottom: .2rem; }
-.brand strong { font-size: 1.35rem; }
+.brand { display: flex; align-items: center; margin-right: 3rem; }
+.brand img { width: 3.6rem; height: 3.6rem; margin-right: .7rem; }
+.brand strong { font-size: 2rem; }
+.brand span { color: var(--signal); }
 header .pill { margin: 0; font-size: 1.3rem; }
 
 #section { margin-left: 2rem; font-size: 2rem; }
