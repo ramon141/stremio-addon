@@ -13,6 +13,47 @@ function fail(response: ServerResponse, status: number, message: string): void {
   response.end(message);
 }
 
+/**
+ * O provedor recusa entregar filmes a servidores, mas aceita o aparelho de casa. O primeiro
+ * redirecionamento leva a um endereço sem usuário e senha, que o navegador pode abrir sozinho.
+ */
+export function directAddress(origin: string, location: string | undefined): string | null {
+  if (!location) return null;
+  const source = new URL(origin);
+  const target = new URL(location, source);
+  const [, , user, secret] = source.pathname.split("/");
+  if (!user || !secret || [user, secret].some((credential) => target.href.includes(credential))) return null;
+  target.protocol = "https:";
+  target.port = "";
+  return target.href;
+}
+
+async function findDirectAddress(url: string): Promise<string | null> {
+  try {
+    // Pedido normal: ao consultar só o cabeçalho, o provedor não redireciona.
+    const reply = await axios.get<Readable>(url, {
+      responseType: "stream",
+      maxRedirects: 0,
+      timeout: REQUEST_TIMEOUT_MS,
+      validateStatus: () => true,
+      headers: { "User-Agent": PLAYLIST_USER_AGENT },
+    });
+    reply.data.destroy();
+    const location = reply.headers.location;
+    return directAddress(url, typeof location === "string" ? location : undefined);
+  } catch {
+    return null;
+  }
+}
+
+/** Manda o aparelho buscar o filme direto; quando não dá, repassa pelo servidor. */
+async function deliverVideo(request: IncomingMessage, response: ServerResponse, url: string): Promise<void> {
+  const address = await findDirectAddress(url);
+  if (!address) return relay(request, response, url);
+  response.writeHead(302, { Location: address, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  response.end();
+}
+
 /** Repassa o vídeo do provedor, para o endereço com usuário e senha nunca chegar ao navegador. */
 async function relay(request: IncomingMessage, response: ServerResponse, url: string): Promise<void> {
   // O provedor só aceita uma conexão: a de origem cai junto com a do navegador.
@@ -66,6 +107,9 @@ export function handlePlay(request: IncomingMessage, response: ServerResponse, d
   const table = type === "video" ? "streams" : "channels";
   const row = db.prepare(`SELECT url FROM ${table} WHERE rowid = ?`).get(Number(rowid));
   if (!row) fail(response, 404, "Vídeo inexistente.");
-  else void relay(request, response, String(row.url));
+  else {
+    const deliver = type === "video" ? deliverVideo : relay;
+    void deliver(request, response, String(row.url));
+  }
   return true;
 }

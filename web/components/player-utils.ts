@@ -47,7 +47,9 @@ export async function probeFailure(url: string): Promise<Failure> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
-    const response = await fetch(url, { headers: { Range: "bytes=0-0" }, signal: controller.signal });
+    const response = await fetch(url, { headers: { Range: "bytes=0-0" }, redirect: "manual", signal: controller.signal });
+    // Filme entregue direto pelo provedor: não dá para ler a resposta dele.
+    if (response.type === "opaqueredirect") return Failure.Silent;
     return failureForStatus(response.status, Failure.Format);
   } catch {
     return Failure.Silent;
