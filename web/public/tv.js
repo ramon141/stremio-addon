@@ -164,8 +164,10 @@
   function showFavorites(box) {
     var current = ++request;
     byId("back").focus();
+    box.appendChild(el("p", "notice loading", "Carregando…"));
     get("/api/saved", function (data) {
       if (current !== request) return;
+      box.textContent = "";
       lists = data;
       drawFavorites(box);
     });
@@ -211,6 +213,10 @@
     }
     function load(first) {
       var current = ++request;
+      if (!count) {
+        grid.textContent = "";
+        grid.appendChild(el("p", "notice loading", "Carregando…"));
+      }
       var query = "kind=" + kind + "&skip=" + count + "&category=" + encodeURIComponent(category);
       get("/api/browse?" + query, function (page) {
         if (current !== request) return;
@@ -226,6 +232,8 @@
           });
           side.firstChild.focus();
         }
+        var waiting = grid.querySelector(".notice");
+        if (waiting) waiting.remove();
         var start = grid.children.length;
         page.items.forEach(function (card) { grid.appendChild(tile(card)); });
         count += page.items.length;
@@ -251,7 +259,11 @@
       var text = input.value.trim();
       if (!text) return;
       var current = ++request;
+      var waiting = 3;
+      var found = 0;
+      var status = el("p", "notice loading", "Procurando “" + text + "”…");
       results.textContent = "";
+      results.appendChild(status);
       // Tira o foco do campo (fecha o teclado da TV) sem perder o lugar.
       search.focus();
       [["movie", "Filmes"], ["series", "Séries"], ["channel", "Canais"]].forEach(function (pair) {
@@ -259,7 +271,17 @@
         section.className = "row";
         results.appendChild(section);
         get("/api/browse?kind=" + pair[0] + "&search=" + encodeURIComponent(text), function (page) {
-          if (current !== request || !page.items.length) return;
+          if (current !== request) return;
+          waiting--;
+          found += page.items.length;
+          if (!waiting) {
+            if (found) status.remove();
+            else {
+              status.className = "notice";
+              status.textContent = "Nada encontrado para “" + text + "”. Tente outro nome.";
+            }
+          }
+          if (!page.items.length) return;
           section.appendChild(el("h2", "", pair[1]));
           var grid = el("div", "grid");
           page.items.forEach(function (card) { grid.appendChild(tile(card)); });

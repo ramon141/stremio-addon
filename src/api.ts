@@ -64,6 +64,7 @@ export function createApi(db: DatabaseSync) {
     const position = FIRST_CHANNEL_CATEGORIES.indexOf(category);
     return position < 0 ? FIRST_CHANNEL_CATEGORIES.length : position;
   };
+  const compact = (text: string): string => normalize(text).replaceAll(" ", "");
   const byCategory = (first: string, second: string): number =>
     priority(first) - priority(second) || first.localeCompare(second, "pt-BR");
 
@@ -97,7 +98,7 @@ export function createApi(db: DatabaseSync) {
       .sort((first, second) => byCategory(first.category, second.category));
     const cards = [...channels, ...videos];
     catalog = {
-      entries: cards.map((card) => ({ card, search: normalize(card.name) })),
+      entries: cards.map((card) => ({ card, search: compact(card.name) })),
       byId: new Map(cards.map((card) => [card.id, card])),
       version,
       builtAt: Date.now(),
@@ -191,7 +192,7 @@ export function createApi(db: DatabaseSync) {
   function browse(query: URLSearchParams): Browse {
     const kind = query.get("kind");
     const category = query.get("category");
-    const search = normalize(query.get("search") ?? "");
+    const search = compact(query.get("search") ?? "");
     const skip = Math.max(0, Math.trunc(Number(query.get("skip"))) || 0);
     const ofKind = load().entries.filter((entry) => !kind || entry.card.kind === kind);
     const matches = ofKind.filter(
