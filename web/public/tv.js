@@ -374,6 +374,7 @@
         onFail: fail
       });
     } else {
+      live = holdFilm(video, function () {});
       video.src = source.url;
     }
   }
@@ -395,6 +396,17 @@
   var video = byId("video");
   video.onplaying = function () { clearTimeout(stallTimer); byId("spinner").hidden = true; osd(""); };
   video.onwaiting = function () { byId("spinner").hidden = false; };
+  // Quanto da reserva de 8 segundos já chegou.
+  setInterval(function () {
+    var box = byId("percent");
+    box.hidden = !playing || byId("spinner").hidden;
+    if (box.hidden) return;
+    var ahead = 0;
+    for (var position = 0; position < video.buffered.length; position++) {
+      if (video.buffered.start(position) <= video.currentTime + 0.5 && video.buffered.end(position) > video.currentTime) ahead = video.buffered.end(position) - video.currentTime;
+    }
+    box.textContent = Math.min(100, Math.round(ahead / 8 * 100)) + "%";
+  }, 500);
   function time(seconds) {
     var total = Math.floor(seconds);
     var two = function (value) { return (value < 10 ? "0" : "") + value; };

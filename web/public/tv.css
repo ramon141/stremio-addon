@@ -82,6 +82,7 @@ h2 { font-size: 1.7rem; margin: 0 3.5rem; }
 #player { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 4; background: #000; animation: fade .3s both; }
 #player video { width: 100%; height: 100%; }
 #spinner { position: absolute; top: 50%; left: 42%; width: 16%; height: .6rem; animation: blink 1s infinite; }
+#percent { position: absolute; top: 54%; left: 42%; width: 16%; text-align: center; font-size: 2rem; font-weight: bold; color: #fff; text-shadow: 0 0 .6rem #000; }
 #osd { position: absolute; left: 3.5rem; right: 3.5rem; bottom: 2.5rem; padding: 1.4rem 2rem; border-radius: 1.4rem; background: rgba(255,255,255,.95); animation: rise .35s var(--ease) both; }
 #osd strong { font-size: 1.6rem; }
 #progress { height: .55rem; margin: .8rem 0 .3rem; border-radius: 1rem; background: #d5dbe6; overflow: hidden; }

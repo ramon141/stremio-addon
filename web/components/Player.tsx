@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
+  bufferPercent,
   Failure,
   FAILURE_TEXT,
   failureForStatus,
@@ -39,6 +40,7 @@ declare global {
   interface Window {
     /** Definido em public/live.js, o mesmo da TV. */
     startLive: (mpegts: typeof Mpegts, video: HTMLVideoElement, url: string, callbacks: LiveCallbacks) => () => void;
+    holdFilm: (video: HTMLVideoElement, onBlocked: () => void) => () => void;
   }
 }
 
@@ -99,6 +101,7 @@ export function Player({ url, live, title, subtitle, onClose, onNext }: PlayerPr
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [buffered, setBuffered] = useState(0);
+  const [percentLoaded, setPercentLoaded] = useState(0);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [visible, setVisible] = useState(true);
@@ -215,8 +218,15 @@ export function Player({ url, live, title, subtitle, onClose, onNext }: PlayerPr
         () => fail(Failure.Format),
       );
     } else {
-      element.src = url;
-      play();
+      loadScript("/live.js").then(
+        () => {
+          if (disposed || failed) return;
+          destroy = window.holdFilm(element, () => setPhase(Phase.Paused));
+          element.src = url;
+          play();
+        },
+        () => fail(Failure.Silent),
+      );
     }
 
     return () => {
@@ -245,6 +255,16 @@ export function Player({ url, live, title, subtitle, onClose, onNext }: PlayerPr
       clearTimeout(hideTimer.current);
     };
   }, [wake]);
+
+  useEffect(() => {
+    if (phase !== Phase.Loading) return;
+    const update = () => {
+      if (video.current) setPercentLoaded(bufferPercent(video.current));
+    };
+    update();
+    const timer = setInterval(update, 500);
+    return () => clearInterval(timer);
+  }, [phase]);
 
   const togglePlay = () => {
     const element = video.current;
@@ -391,7 +411,7 @@ export function Player({ url, live, title, subtitle, onClose, onNext }: PlayerPr
                 ))}
               </div>
               <span className="rounded-full bg-white/90 px-4 py-1.5 text-sm font-medium text-ink">
-                {live ? "Sintonizando" : "Carregando"}
+                {live ? "Sintonizando" : "Carregando"} {percentLoaded}%
               </span>
             </motion.div>
           )}

@@ -95,3 +95,16 @@ export function loadScript(address: string): Promise<void> {
     document.head.appendChild(script);
   });
 }
+
+const CUSHION_SECONDS = 8;
+const PERCENT_TOLERANCE_SECONDS = 0.5;
+
+/** Quanto da reserva de vídeo já chegou, de 0 a 100. */
+export function bufferPercent({ buffered, currentTime }: HTMLVideoElement): number {
+  for (let position = 0; position < buffered.length; position++) {
+    if (buffered.start(position) <= currentTime + PERCENT_TOLERANCE_SECONDS && buffered.end(position) > currentTime) {
+      return Math.min(100, Math.round(((buffered.end(position) - currentTime) / CUSHION_SECONDS) * 100));
+    }
+  }
+  return 0;
+}

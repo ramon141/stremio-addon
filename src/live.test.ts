@@ -19,6 +19,8 @@ test("ao vivo: espera a reserva, segura quando esvazia e desiste após as recone
     play() { this.paused = false; },
     pause() { this.paused = true; },
     setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
     removeAttribute() {},
   };
   const mpegts = {

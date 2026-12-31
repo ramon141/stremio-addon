@@ -4,7 +4,7 @@
   var CUSHION_SECONDS = 8;
   var EMPTY_SECONDS = 0.5;
   var TICK_MS = 500;
-  var MAX_FILL_MS = 20000; // canal lento: começa com o que tiver
+  var MAX_FILL_MS = 30000; // conexão muito lenta: começa com o que tiver
   var SILENCE_MS = 12000;
   var HEALTHY_MS = 30000;
   var RECONNECT_MS = 2000; // o provedor aceita só uma conexão: espera a anterior cair
@@ -24,6 +24,14 @@
       else video.removeAttribute("data-buffering");
       callbacks.onBuffering(active);
     }
+    // A TV trava antes de a reserva zerar: qualquer travada volta a juntar os segundos.
+    function stalled() {
+      if (filling || video.paused || video.seeking) return;
+      fillingSince = Date.now();
+      buffering(true);
+      video.pause();
+    }
+    video.addEventListener("waiting", stalled);
     function close() {
       clearInterval(timer);
       if (player) player.destroy();
@@ -85,7 +93,39 @@
     return function () {
       clearTimeout(retryTimer);
       close();
+      video.removeEventListener("waiting", stalled);
       video.removeAttribute("data-buffering");
+    };
+  };
+  // Filmes e séries: ao travar, só retoma com a reserva completa. Devolve a função que desliga.
+  window.holdFilm = function (video, onBlocked) {
+    var timer = 0;
+    function release() {
+      clearInterval(timer);
+      timer = 0;
+      video.removeAttribute("data-buffering");
+    }
+    function hold() {
+      if (timer || video.paused) return;
+      var since = Date.now();
+      video.setAttribute("data-buffering", "1");
+      video.pause();
+      timer = setInterval(function () {
+        var ahead = 0;
+        for (var position = 0; position < video.buffered.length; position++) {
+          if (video.buffered.start(position) <= video.currentTime + 0.5 && video.buffered.end(position) > video.currentTime) ahead = video.buffered.end(position) - video.currentTime;
+        }
+        var atEnd = video.duration && video.currentTime + ahead >= video.duration - 0.5;
+        if (ahead < CUSHION_SECONDS && !atEnd && !(ahead > 1 && Date.now() - since > MAX_FILL_MS)) return;
+        release();
+        var started = video.play();
+        if (started) started.catch(function (error) { if (error.name === "NotAllowedError") onBlocked(); });
+      }, TICK_MS);
+    }
+    video.addEventListener("waiting", hold);
+    return function () {
+      video.removeEventListener("waiting", hold);
+      release();
     };
   };
 })();
