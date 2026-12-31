@@ -7,6 +7,7 @@
   var MAX_FILL_MS = 30000; // conexão muito lenta: começa com o que tiver
   var SILENCE_MS = 12000;
   var HEALTHY_MS = 30000;
+  var STUCK_MS = 4000; // parado, o navegador pode deixar de baixar
   var RECONNECT_MS = 2000; // o provedor aceita só uma conexão: espera a anterior cair
   var MAX_RECONNECTS = 5;
 
@@ -108,6 +109,10 @@
     function hold() {
       if (timer || video.paused) return;
       var since = Date.now();
+      var best = 0;
+      var grewAt = since;
+      // Sem isto o navegador pode baixar só o começo enquanto o vídeo espera parado.
+      video.preload = "auto";
       video.setAttribute("data-buffering", "1");
       video.pause();
       timer = setInterval(function () {
@@ -115,8 +120,10 @@
         for (var position = 0; position < video.buffered.length; position++) {
           if (video.buffered.start(position) <= video.currentTime + 0.5 && video.buffered.end(position) > video.currentTime) ahead = video.buffered.end(position) - video.currentTime;
         }
+        if (ahead > best) { best = ahead; grewAt = Date.now(); }
         var atEnd = video.duration && video.currentTime + ahead >= video.duration - 0.5;
-        if (ahead < CUSHION_SECONDS && !atEnd && !(ahead > 1 && Date.now() - since > MAX_FILL_MS)) return;
+        var gaveUp = ahead > 1 && (Date.now() - since > MAX_FILL_MS || Date.now() - grewAt > STUCK_MS);
+        if (ahead < CUSHION_SECONDS && !atEnd && !gaveUp) return;
         release();
         var started = video.play();
         if (started) started.catch(function (error) { if (error.name === "NotAllowedError") onBlocked(); });
