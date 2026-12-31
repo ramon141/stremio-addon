@@ -8,6 +8,7 @@ import {
   failureForStatus,
   formatTime,
   HIDE_CONTROLS_MS,
+  loadScript,
   Phase,
   probeFailure,
   readPosition,
@@ -17,6 +18,7 @@ import {
   START_TIMEOUT_MS,
   VOLUME_STEP,
 } from "./player-utils";
+import type Mpegts from "mpegts.js";
 
 export interface PlayerProps {
   url: string;
@@ -25,6 +27,19 @@ export interface PlayerProps {
   subtitle?: string;
   onClose: () => void;
   onNext?: () => void;
+}
+
+interface LiveCallbacks {
+  onBuffering: (active: boolean) => void;
+  onBlocked: () => void;
+  onFail: (type?: string, info?: { code?: number }) => void;
+}
+
+declare global {
+  interface Window {
+    /** Definido em public/live.js, o mesmo da TV. */
+    startLive: (mpegts: typeof Mpegts, video: HTMLVideoElement, url: string, callbacks: LiveCallbacks) => () => void;
+  }
 }
 
 /** O iPhone só amplia o próprio elemento de vídeo. */
@@ -138,6 +153,8 @@ export function Player({ url, live, title, subtitle, onClose, onNext }: PlayerPr
         setPhase(Phase.Playing);
       },
       pause: () => {
+        // Pausa feita para juntar reserva no ao vivo.
+        if (element.hasAttribute("data-buffering")) return;
         if (!failed) setPhase(Phase.Paused);
         // Ao soltar o vídeo a posição volta a zero; não apagar a que está salva.
         if (!live && element.currentTime > 0) savePosition(positionKey, element.currentTime, element.duration);
@@ -177,23 +194,23 @@ export function Player({ url, live, title, subtitle, onClose, onNext }: PlayerPr
     entries.forEach(([name, handler]) => element.addEventListener(name, handler));
 
     if (live) {
-      import("mpegts.js").then(
-        ({ default: mpegts }) => {
+      Promise.all([import("mpegts.js"), loadScript("/live.js")]).then(
+        ([{ default: mpegts }]) => {
           if (disposed || failed) return;
           if (!mpegts.isSupported()) return fail(Failure.Format);
-          const player = mpegts.createPlayer(
-            { type: "mpegts", isLive: true, url: new URL(url, window.location.origin).href },
-            { enableStashBuffer: false, liveBufferLatencyChasing: true, lazyLoad: false },
-          );
-          destroy = () => player.destroy();
-          player.on(mpegts.Events.ERROR, (type: string, _detail: string, info: { code?: number }) => {
-            const fallback = type === mpegts.ErrorTypes.MEDIA_ERROR ? Failure.Format : Failure.Silent;
-            fail(failureForStatus(info.code, fallback));
+          destroy = window.startLive(mpegts, element, new URL(url, window.location.origin).href, {
+            onBuffering: (active) => {
+              if (active) setPhase(Phase.Loading);
+            },
+            onBlocked: () => {
+              clearTimeout(startTimer);
+              setPhase(Phase.Paused);
+            },
+            onFail: (type, info) => {
+              const fallback = type === mpegts.ErrorTypes.MEDIA_ERROR ? Failure.Format : Failure.Silent;
+              fail(failureForStatus(info?.code, fallback));
+            },
           });
-          player.on(mpegts.Events.LOADING_COMPLETE, () => fail(Failure.Silent));
-          player.attachMediaElement(element);
-          player.load();
-          play();
         },
         () => fail(Failure.Format),
       );

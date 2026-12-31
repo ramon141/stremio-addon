@@ -1,7 +1,7 @@
 export const SEEK_SECONDS = 10;
 export const VOLUME_STEP = 0.1;
 export const HIDE_CONTROLS_MS = 3000;
-export const START_TIMEOUT_MS = 25_000;
+export const START_TIMEOUT_MS = 40_000;
 export const SAVE_EVERY_SECONDS = 5;
 export const MIN_RESUME_SECONDS = 15;
 export const FINISHED_RATIO = 0.95;
@@ -80,4 +80,18 @@ export function savePosition(key: string, time: number, duration: number): void 
     if (time < MIN_RESUME_SECONDS || time > duration * FINISHED_RATIO) localStorage.removeItem(key);
     else localStorage.setItem(key, String(Math.floor(time)));
   } catch {}
+}
+
+export function loadScript(address: string): Promise<void> {
+  if ("startLive" in window) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = address;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      script.remove();
+      reject(new Error(address));
+    };
+    document.head.appendChild(script);
+  });
 }

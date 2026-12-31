@@ -4,7 +4,7 @@
   var TABS = [["home", "Início"], ["movie", "Filmes"], ["series", "Séries"], ["channel", "Canais ao vivo"], ["search", "Buscar"]];
   var SEEK_SECONDS = 30;
   var OSD_MS = 5000;
-  var STALL_MS = 25000;
+  var STALL_MS = 40000;
   var HERO_MS = 8000;
   var RECENT = "tv:recentes";
   var MY_LIST = "tv:lista";
@@ -346,7 +346,7 @@
 
   function release() {
     clearTimeout(stallTimer);
-    if (live) { live.destroy(); live = null; }
+    if (live) { live(); live = null; }
     var video = byId("video");
     video.removeAttribute("src");
     video.load();
@@ -368,10 +368,11 @@
     osd("Carregando...");
     stallTimer = setTimeout(fail, STALL_MS);
     if (isLive && window.mpegts && mpegts.isSupported()) {
-      live = mpegts.createPlayer({ type: "mpegts", isLive: true, url: new URL(source.url, location.href).href });
-      live.on(mpegts.Events.ERROR, fail);
-      live.attachMediaElement(video);
-      live.load();
+      live = startLive(mpegts, video, new URL(source.url, location.href).href, {
+        onBuffering: function (active) { if (active) byId("spinner").hidden = false; },
+        onBlocked: function () {},
+        onFail: fail
+      });
     } else {
       video.src = source.url;
     }
