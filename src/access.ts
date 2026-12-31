@@ -27,6 +27,10 @@ export function hasSession(cookieHeader: string | undefined, password: string): 
   return cookie !== undefined && matches(cookie.slice(SESSION_COOKIE.length + 1), sessionToken(password));
 }
 
+// A TV é escura; o site continua claro.
+const DARK_STYLE = `:root { color-scheme: dark; } body { background: #0d1220; color: #f2f5fb; }
+  input { background: #1b2338; border-color: #39435f; color: #f2f5fb; } button { background: #4a6cff; border-color: #4a6cff; }`;
+
 function loginPage(response: ServerResponse, status: number, next: string, message: string): void {
   response.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
   // Compatível com o navegador das TVs antigas (Chromium 68).
@@ -41,6 +45,7 @@ function loginPage(response: ServerResponse, status: number, next: string, messa
   button { margin-top: 16px; background: #16213a; border-color: #16213a; color: #fff; }
   input:focus, button:focus { outline: none; border-color: #2346c9; box-shadow: 0 0 0 4px rgba(35,70,201,.35); }
   p { color: #d92d3a; min-height: 1.4em; }
+  ${next === "tv" ? DARK_STYLE : ""}
 </style></head><body>
 <div class="bars"></div><h1>Sua programação</h1>
 <form method="post" action="${LOGIN_PATH}?next=${next}">

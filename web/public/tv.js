@@ -1,14 +1,20 @@
 // Versão de TV. Compatível com Chromium 68: sem "?." nem "??". Testar com: npm run test:tv
   "use strict";
   var KEY = { left: 37, up: 38, right: 39, down: 40, enter: 13, back: 461, esc: 27, play: 415, pause: 19, stop: 413, forward: 417, rewind: 412 };
-  var TABS = [["home", "Início"], ["movie", "Filmes"], ["series", "Séries"], ["channel", "Canais ao vivo"], ["search", "Buscar"]];
+  // Caixas da tela inicial, na ordem em que aparecem. Os desenhos são fixos (nunca vêm da lista).
+  var SECTIONS = [
+    ["favorites", "Favoritos", "M12 2l3 6.3 6.9 1-5 4.8 1.2 6.9-6.1-3.3L5.900 21l1.2-6.900-5-4.800 6.900-1z"],
+    ["channel", "TV", "M3 7h18v12H3zM8 2.500l4 3.300 4-3.300 1 1.200L13.800 6h-3.600L7 3.700zM7 20.500h10V22H7z"],
+    ["movie", "Filmes", "M4 4h3l2 4h3L10 4h3l2 4h3l-2-4h4v16H4z"],
+    ["series", "Séries", "M2 6h14v12H2zM18 8h2v12H6v-2h12zM21 11h1.5v11H10v-1.500h11z"],
+    ["search", "Procurar", "M10 3a7 7 0 015.600 11.200l5.200 5.200-1.400 1.400-5.200-5.200A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z"]
+  ];
   var SEEK_SECONDS = 30;
+  var CHOOSE_MS = 350;
   var OSD_MS = 5000;
   var STALL_MS = 40000;
-  var HERO_MS = 8000;
   var RECENT = "tv:recentes";
   var MY_LIST = "tv:lista";
-  var heroTimer = 0;
   var byId = function (id) { return document.getElementById(id); };
   var tab = "home";
   var lastFocus = null;
@@ -70,85 +76,13 @@
   }
   function listButton(card) {
     var has = function () { return saved(MY_LIST).some(function (item) { return item.id === card.id; }); };
-    var label = function () { return has() ? "✓ Na minha lista" : "+ Minha lista"; };
+    var label = function () { return has() ? "★ Favorito" : "☆ Favoritar"; };
     var node = button("pill", label(), function () {
       if (has()) localStorage.setItem(MY_LIST, JSON.stringify(saved(MY_LIST).filter(function (item) { return item.id !== card.id; })));
       else keep(MY_LIST, card);
       node.textContent = label();
     });
     return node;
-  }
-  // Os cartões de cada fileira só são criados quando ela se aproxima da tela.
-  var rowObserver = new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      if (!entry.isIntersecting) return;
-      rowObserver.unobserve(entry.target);
-      entry.target.className = "rail";
-      entry.target.cards.forEach(function (card) { entry.target.appendChild(tile(card)); });
-    });
-  }, { rootMargin: "700px 0px" });
-  function row(title, cards) {
-    var section = el("section", "row");
-    var rail = el("div", "rail pending" + (cards[0] && cards[0].kind === "channel" ? " channels" : ""));
-    rail.cards = cards;
-    section.appendChild(el("h2", "", title));
-    section.appendChild(rail);
-    rowObserver.observe(rail);
-    return section;
-  }
-  function hero(items) {
-    var box = el("section", "hero");
-    var text = el("div", "hero-text");
-    var dots = el("div", "dots");
-    var title = el("h1");
-    var overview = el("p");
-    var actions = el("div");
-    var current = 0;
-    var slides = items.map(function (item) {
-      var slide = el("div", "slide");
-      slide.appendChild(picture(item.backdrop || item.poster, true));
-      box.appendChild(slide);
-      dots.appendChild(el("i"));
-      return slide;
-    });
-    function select(index) {
-      current = index;
-      // Carrega só a imagem atual e a próxima.
-      [index, (index + 1) % slides.length].forEach(function (position) {
-        var image = slides[position].firstChild;
-        if (image && !image.getAttribute("src")) image.src = image.getAttribute("data-src");
-      });
-      slides.forEach(function (slide, position) {
-        slide.className = "slide" + (position === index ? " on" : "");
-        dots.children[position].className = position === index ? "on" : "";
-      });
-      title.textContent = items[index].name;
-      overview.textContent = items[index].overview || items[index].category;
-      text.className = "hero-text";
-      void text.offsetWidth; // reinicia a animação do texto
-      text.className = "hero-text in";
-    }
-    actions.appendChild(button("pill on", "▶ Assistir", function () { openDetail(items[current].id); }));
-    actions.appendChild(button("pill", "+ Minha lista", function () { keep(MY_LIST, items[current]); this.textContent = "✓ Na minha lista"; }));
-    text.appendChild(title);
-    text.appendChild(overview);
-    text.appendChild(actions);
-    box.appendChild(el("div", "shade"));
-    box.appendChild(text);
-    box.appendChild(dots);
-    select(0);
-    heroTimer = setInterval(function () {
-      if (byId("detail").hidden && !playing) {
-        actions.lastChild.textContent = "+ Minha lista";
-        select((current + 1) % items.length);
-      }
-    }, HERO_MS);
-    return box;
-  }
-  function loading(box) {
-    var rail = el("div", "rail");
-    for (var count = 0; count < 8; count++) rail.appendChild(el("div", "skeleton"));
-    box.appendChild(rail);
   }
   function get(path, done) {
     // Antes do Chromium 72 o cookie da senha só vai junto quando pedido.
@@ -164,60 +98,104 @@
     });
   }
 
+  function titleOf(name) {
+    return SECTIONS.filter(function (entry) { return entry[0] === name; })[0][1];
+  }
   function show(name) {
+    var previous = tab;
     tab = name;
-    var current = ++request;
+    request++;
     var box = byId("main");
     box.textContent = "";
-    clearInterval(heroTimer);
     window.scrollTo(0, 0);
-    Array.prototype.forEach.call(document.querySelectorAll("#nav button"), function (node) {
-      node.className = "pill" + (node.getAttribute("data-tab") === name ? " on" : "");
-    });
+    byId("back").hidden = name === "home";
+    byId("section").textContent = name === "home" ? "" : titleOf(name);
+    if (name === "home") return showMenu(box, previous);
+    if (name === "favorites") return showFavorites(box);
     if (name === "search") return showSearch(box);
-    if (name !== "home") box.appendChild(el("h1", "page", TABS.filter(function (entry) { return entry[0] === name; })[0][1]));
-    if (name !== "home") return showGrid(box, name, "");
-    loading(box);
-    get("/api/home", function (home) {
-      if (current !== request) return;
-      box.textContent = "";
-      if (home.hero.length) box.appendChild(hero(home.hero));
-      [["Continuar assistindo", saved(RECENT)], ["Minha lista", saved(MY_LIST)]].forEach(function (pair) {
-        if (pair[1].length) box.appendChild(row(pair[0], pair[1]));
-      });
-      home.rows.forEach(function (item) { box.appendChild(row(item.title, item.items)); });
-    });
+    byId("back").focus();
+    showGrid(box, name);
   }
 
-  function showGrid(box, kind, category) {
-    var current = ++request;
-    var heading = box.querySelector("h1.page");
-    var chips = el("div", "rail");
+  function showMenu(box, previous) {
+    var menu = el("div", "menu");
+    SECTIONS.forEach(function (section) {
+      var tile = button("tile " + section[0], "", function () { show(section[0]); });
+      tile.setAttribute("data-tab", section[0]);
+      tile.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + section[2] + '"/></svg>';
+      tile.appendChild(el("span", "", section[1]));
+      menu.appendChild(tile);
+    });
+    box.appendChild(menu);
+    (menu.querySelector("[data-tab=" + previous + "]") || menu.firstChild).focus();
+  }
+
+  function cardGrid(box, cards) {
+    var grid = el("div", "grid");
+    cards.forEach(function (card) { grid.appendChild(tile(card)); });
+    box.appendChild(grid);
+  }
+  function showFavorites(box) {
+    var favorites = saved(MY_LIST);
+    var recent = saved(RECENT);
+    if (favorites.length) cardGrid(box, favorites);
+    else box.appendChild(el("p", "notice", "Nenhum favorito ainda. Abra um canal, filme ou série e escolha Favoritar."));
+    if (recent.length) {
+      box.appendChild(el("h2", "", "Assistidos há pouco"));
+      cardGrid(box, recent);
+    }
+    (box.querySelector(".card") || byId("back")).focus();
+  }
+
+  // Categorias à esquerda, títulos à direita: passar pela categoria já troca a lista.
+  function showGrid(box, kind) {
+    var side = el("div", "side");
+    var content = el("div", "content");
     var grid = el("div", "grid");
     var more = button("pill", "Carregar mais", function () { load(false); });
+    var category = "";
     var count = 0;
-    box.textContent = "";
-    if (heading) box.appendChild(heading);
-    box.appendChild(chips);
-    box.appendChild(grid);
-    box.appendChild(more);
+    var pending = 0;
+    content.appendChild(grid);
+    content.appendChild(more);
+    box.appendChild(side);
+    box.appendChild(content);
     more.hidden = true;
+    function choose(name, chip) {
+      clearTimeout(pending);
+      if (name === category) return;
+      var selected = side.querySelector(".on");
+      if (selected) selected.classList.remove("on");
+      chip.classList.add("on");
+      category = name;
+      count = 0;
+      grid.textContent = "";
+      more.hidden = true;
+      window.scrollTo(0, 0);
+      load(false);
+    }
     function load(first) {
+      var current = ++request;
       var query = "kind=" + kind + "&skip=" + count + "&category=" + encodeURIComponent(category);
       get("/api/browse?" + query, function (page) {
         if (current !== request) return;
         if (first) {
           [""].concat(page.categories).forEach(function (name) {
-            var chip = button("pill" + (name === category ? " on" : ""), name || "Tudo", function () { showGrid(box, kind, name); });
-            chips.appendChild(chip);
+            var chip = button("pill" + (name ? "" : " on"), name || "Tudo", function () { choose(name, chip); });
+            // Espera um instante: descendo rápido pela lista não carrega categoria por categoria.
+            chip.onfocus = function () {
+              clearTimeout(pending);
+              pending = setTimeout(function () { if (chip.isConnected) choose(name, chip); }, CHOOSE_MS);
+            };
+            side.appendChild(chip);
           });
-          chips.querySelector(".on").focus();
+          side.firstChild.focus();
         }
         var start = grid.children.length;
         page.items.forEach(function (card) { grid.appendChild(tile(card)); });
         count += page.items.length;
         more.hidden = count >= page.total;
-        if (!first && grid.children[start]) grid.children[start].focus();
+        if (!first && start && grid.children[start]) grid.children[start].focus();
       });
     }
     load(true);
@@ -228,7 +206,9 @@
     var input = el("input");
     var results = el("div");
     input.placeholder = "Nome do filme, série ou canal";
+    var search = el("button", "pill on", "Pesquisar");
     form.appendChild(input);
+    form.appendChild(search);
     box.appendChild(form);
     box.appendChild(results);
     form.onsubmit = function (event) {
@@ -237,7 +217,8 @@
       if (!text) return;
       var current = ++request;
       results.textContent = "";
-      input.blur();
+      // Tira o foco do campo (fecha o teclado da TV) sem perder o lugar.
+      search.focus();
       [["movie", "Filmes"], ["series", "Séries"], ["channel", "Canais"]].forEach(function (pair) {
         var section = el("div");
         section.className = "row";
@@ -446,6 +427,15 @@
     var scope = byId("detail").hidden ? document.body : byId("detail");
     if (active && active.closest("header") && dy > 0 && scope === document.body) window.scrollTo(0, 0);
     var active = document.activeElement;
+    var inSide = active.closest(".side");
+    var inContent = active.closest(".content");
+    if (inSide && dx > 0) {
+      var firstCard = document.querySelector(".content .card");
+      if (firstCard) focusAndShow(firstCard);
+      return;
+    }
+    // Cima e baixo ficam dentro da própria coluna.
+    if (dy && (inSide || inContent) && scope === document.body) scope = inSide || inContent;
     var center = function (node) {
       var box = node.getBoundingClientRect();
       return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
@@ -464,10 +454,16 @@
       var score = forward + sideways * 3;
       if (score < bestScore) { best = node; bestScore = score; }
     });
-    if (!best) return;
+    // Saindo dos títulos pela esquerda, volta para a categoria escolhida, não para a que está na mesma altura.
+    if (inContent && dx < 0 && !(best && best.closest(".content"))) best = document.querySelector(".side .on");
+    if (!best && dy < 0 && (inSide || inContent)) best = byId("back");
+    if (best) focusAndShow(best);
+  }
+
+  function focusAndShow(best) {
     best.focus();
-    // No topo da página (menu e destaque) volta a rolagem para o começo.
-    if (best.closest("header") || best.closest(".hero")) return window.scrollTo(0, 0);
+    // No topo da página volta a rolagem para o começo.
+    if (best.closest("header") || best.closest(".menu")) return window.scrollTo(0, 0);
     best.scrollIntoView({ block: "center", inline: "center" });
   }
 
@@ -476,11 +472,19 @@
     if (playing) { event.preventDefault(); return playerKey(code); }
     if (code === KEY.back || code === KEY.esc) {
       event.preventDefault();
-      if (!byId("detail").hidden) { byId("detail").hidden = true; if (lastFocus) lastFocus.focus(); return; }
-      if (tab !== "home") { show("home"); return document.querySelector("#nav button").focus(); }
+      if (!byId("detail").hidden) {
+        byId("detail").hidden = true;
+        // Favoritos pode ter mudado dentro da tela do título.
+        if (tab === "favorites") return show(tab);
+        if (lastFocus) lastFocus.focus();
+        return;
+      }
+      if (tab !== "home") return show("home");
       return window.close();
     }
-    var typing = document.activeElement.tagName === "INPUT";
+    var field = document.activeElement;
+    // No fim do texto a seta para a direita sai do campo e vai para o botão.
+    var typing = field.tagName === "INPUT" && !(code === KEY.right && field.selectionStart === field.value.length);
     var moves = {};
     moves[KEY.up] = [0, -1];
     moves[KEY.down] = [0, 1];
@@ -490,10 +494,5 @@
     move(moves[code][0], moves[code][1]);
   });
 
-  TABS.forEach(function (pair) {
-    var node = button("pill", pair[1], function () { show(pair[0]); });
-    node.setAttribute("data-tab", pair[0]);
-    byId("nav").appendChild(node);
-  });
+  byId("back").onclick = function () { show("home"); };
   show("home");
-  document.querySelector("#nav button").focus();

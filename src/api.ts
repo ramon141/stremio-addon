@@ -14,7 +14,7 @@ import {
   type Row,
   type Season,
 } from "../web/lib/catalog.ts";
-import { ApiUrl, CHANNEL_ID_PREFIX, Language, REQUEST_TIMEOUT_MS } from "./constants.ts";
+import { ApiUrl, CHANNEL_ID_PREFIX, FIRST_CHANNEL_CATEGORIES, Language, REQUEST_TIMEOUT_MS } from "./constants.ts";
 import { normalize } from "./parse.ts";
 
 const ROW_SIZE = 20;
@@ -59,6 +59,13 @@ export function createApi(db: DatabaseSync) {
 
   const dataVersion = (): number => Number(db.prepare("PRAGMA data_version").get()?.data_version);
 
+  const priority = (category: string): number => {
+    const position = FIRST_CHANNEL_CATEGORIES.indexOf(category);
+    return position < 0 ? FIRST_CHANNEL_CATEGORIES.length : position;
+  };
+  const byCategory = (first: string, second: string): number =>
+    priority(first) - priority(second) || first.localeCompare(second, "pt-BR");
+
   /** Os ~25 mil cartões ficam em memória: agrupar 300 mil linhas a cada pedido seria lento. */
   function load(): Catalog {
     const version = dataVersion();
@@ -84,7 +91,9 @@ export function createApi(db: DatabaseSync) {
         name: String(row.name),
         poster: row.poster ? String(row.poster) : null,
         category: String(row.category),
-      }));
+      }))
+      // A ordenação mantém a ordem da lista dentro de cada categoria.
+      .sort((first, second) => byCategory(first.category, second.category));
     const cards = [...channels, ...videos];
     catalog = {
       entries: cards.map((card) => ({ card, search: normalize(card.name) })),
@@ -190,7 +199,7 @@ export function createApi(db: DatabaseSync) {
     return {
       items: matches.slice(skip, skip + PAGE_SIZE).map((entry) => entry.card),
       total: matches.length,
-      categories: [...new Set(ofKind.map((entry) => entry.card.category))].sort((a, b) => a.localeCompare(b, "pt-BR")),
+      categories: [...new Set(ofKind.map((entry) => entry.card.category))].sort(byCategory),
     };
   }
 

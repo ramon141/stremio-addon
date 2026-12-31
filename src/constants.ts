@@ -9,6 +9,8 @@ export type ProviderName = (typeof ProviderName)[keyof typeof ProviderName];
 
 export const CHANNEL_ID_PREFIX = "tv:";
 export const CHANNEL_GROUP = "Canais";
+/** Categorias que aparecem primeiro, nesta ordem; as outras seguem em ordem alfabética. */
+export const FIRST_CHANNEL_CATEGORIES: readonly string[] = ["Globo", "Abertos", "RecordTV"];
 export const DEFAULT_QUALITY = "SD";
 
 export const ApiUrl = {
