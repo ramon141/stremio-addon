@@ -376,6 +376,9 @@
     } else {
       live = holdFilm(video, function () {});
       video.src = source.url;
+      // Sem início automático na tag: no canal ao vivo quem dá o play é a reserva.
+      var started = video.play();
+      if (started) started.catch(function () {});
     }
   }
 
