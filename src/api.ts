@@ -15,8 +15,8 @@ import {
   type Season,
 } from "../web/lib/catalog.ts";
 import { ApiUrl, CHANNEL_ID_PREFIX, FIRST_CHANNEL_CATEGORIES, Language, REQUEST_TIMEOUT_MS } from "./constants.ts";
-import { normalize } from "./parse.ts";
 import { isSavedList, markSaved, readSaved } from "./saved.ts";
+import { compact, matchCards, searchTmdb, type TmdbMatch } from "./tmdb-search.ts";
 
 const ROW_SIZE = 20;
 const HERO_SIZE = 6;
@@ -57,6 +57,7 @@ const NO_META: TmdbMeta = { backdrop: null, overview: null, year: null, rating: 
 export function createApi(db: DatabaseSync) {
   let catalog: Catalog | null = null;
   const metaCache = new Map<string, Promise<TmdbMeta>>();
+  const searchCache = new Map<string, Promise<TmdbMatch[]>>();
 
   const dataVersion = (): number => Number(db.prepare("PRAGMA data_version").get()?.data_version);
 
@@ -64,7 +65,6 @@ export function createApi(db: DatabaseSync) {
     const position = FIRST_CHANNEL_CATEGORIES.indexOf(category);
     return position < 0 ? FIRST_CHANNEL_CATEGORIES.length : position;
   };
-  const compact = (text: string): string => normalize(text).replaceAll(" ", "");
   const byCategory = (first: string, second: string): number =>
     priority(first) - priority(second) || first.localeCompare(second, "pt-BR");
 
@@ -189,17 +189,38 @@ export function createApi(db: DatabaseSync) {
     return { hero: await heroes(cards), rows };
   }
 
-  function browse(query: URLSearchParams): Browse {
+  /** Nome que não existe na lista: pergunta ao TMDB quais títulos são esses. */
+  async function findOutside(text: string, kind: string | null, cards: Card[]): Promise<Card[]> {
+    const token = process.env.TMDB_API_TOKEN;
+    if (!token || (kind !== Kind.Movie && kind !== Kind.Series)) return [];
+    const key = `${kind}|${compact(text)}`;
+    let cached = searchCache.get(key);
+    if (!cached) {
+      cached = searchTmdb(db, text, kind, token).catch((error: Error) => {
+        console.log(error.message);
+        searchCache.delete(key);
+        return [];
+      });
+      searchCache.set(key, cached);
+    }
+    const byImdb = db.prepare("SELECT key FROM titles WHERE imdb_id = ?");
+    return matchCards(await cached, cards, (imdbId) => byImdb.all(imdbId).map((row) => String(row.key)));
+  }
+
+  async function browse(query: URLSearchParams): Promise<Browse> {
     const kind = query.get("kind");
     const category = query.get("category");
     const search = compact(query.get("search") ?? "");
     const skip = Math.max(0, Math.trunc(Number(query.get("skip"))) || 0);
     const ofKind = load().entries.filter((entry) => !kind || entry.card.kind === kind);
-    const matches = ofKind.filter(
-      (entry) => (!category || entry.card.category === category) && entry.search.includes(search),
-    );
+    let matches = ofKind
+      .filter((entry) => (!category || entry.card.category === category) && entry.search.includes(search))
+      .map((entry) => entry.card);
+    if (search && !category && !matches.length) {
+      matches = await findOutside(query.get("search") ?? "", kind, ofKind.map((entry) => entry.card));
+    }
     return {
-      items: matches.slice(skip, skip + PAGE_SIZE).map((entry) => entry.card),
+      items: matches.slice(skip, skip + PAGE_SIZE),
       total: matches.length,
       categories: [...new Set(ofKind.map((entry) => entry.card.category))].sort(byCategory),
     };
@@ -266,7 +287,7 @@ export function createApi(db: DatabaseSync) {
   async function respond(request: IncomingMessage, response: ServerResponse, path: string, query: URLSearchParams): Promise<void> {
     if (path === ApiRoute.Saved) return saved(response, request.method, query);
     if (path === ApiRoute.Home) return send(response, 200, await home());
-    if (path === ApiRoute.Browse) return send(response, 200, browse(query));
+    if (path === ApiRoute.Browse) return send(response, 200, await browse(query));
     const found = path === ApiRoute.Detail ? await detail(query.get("id") ?? "") : null;
     if (found) return send(response, 200, found);
     send(response, 404, { error: "Não encontrado." });
