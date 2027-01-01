@@ -97,8 +97,11 @@ export function createApi(db: DatabaseSync) {
       // A ordenação mantém a ordem da lista dentro de cada categoria.
       .sort((first, second) => byCategory(first.category, second.category));
     const cards = [...channels, ...videos];
+    // Filmes e séries são listados em ordem alfabética; canais mantêm a ordem por categoria.
+    const byName = new Intl.Collator("pt-BR", { numeric: true });
+    const listed = [...channels, ...videos.toSorted((first, second) => byName.compare(first.name, second.name))];
     catalog = {
-      entries: cards.map((card) => ({ card, search: compact(card.name) })),
+      entries: listed.map((card) => ({ card, search: compact(card.name) })),
       byId: new Map(cards.map((card) => [card.id, card])),
       version,
       builtAt: Date.now(),
@@ -175,7 +178,8 @@ export function createApi(db: DatabaseSync) {
   }
 
   async function home(): Promise<Home> {
-    const cards = load().entries.map((entry) => entry.card);
+    // A página inicial do site mostra os mais novos primeiro: usa a ordem da lista.
+    const cards = [...load().byId.values()];
     const rows: Row[] = [Kind.Channel, Kind.Movie, Kind.Series].flatMap((kind) =>
       categoriesBySize(cards.filter((card) => card.kind === kind))
         .slice(0, ROWS_PER_KIND[kind])
