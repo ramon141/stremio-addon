@@ -111,3 +111,4 @@ input:focus { box-shadow: 0 0 0 .35rem var(--signal); }
 #controls svg { width: 1.5rem; height: 1.5rem; margin-right: .6rem; fill: currentColor; }
 #controls .resume, #controls .paused .pause { display: none; }
 #controls .paused .resume { display: inline; }
+#controls button:focus { box-shadow: 0 0 0 .3rem #fff; }

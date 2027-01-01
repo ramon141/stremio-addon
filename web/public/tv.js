@@ -1,6 +1,6 @@
 // Versão de TV. Compatível com Chromium 68: sem "?." nem "??". Testar com: npm run test:tv
   "use strict";
-  var KEY = { left: 37, up: 38, right: 39, down: 40, enter: 13, back: 461, esc: 27, play: 415, pause: 19, stop: 413, forward: 417, rewind: 412 };
+  var KEY = { left: 37, up: 38, right: 39, down: 40, channelUp: 33, channelDown: 34, enter: 13, back: 461, esc: 27, play: 415, pause: 19, stop: 413, forward: 417, rewind: 412 };
   // Caixas da tela inicial, na ordem em que aparecem. Os desenhos são fixos (nunca vêm da lista).
   var SECTIONS = [
     ["favorites", "Favoritos", "M12 2l3 6.3 6.9 1-5 4.8 1.2 6.9-6.1-3.3L5.900 21l1.2-6.900-5-4.800 6.900-1z"],
@@ -357,14 +357,21 @@
         queue.push({ name: data.name + " T" + season.season + " E" + episode.episode, season: season.season, episode: episode.episode, sources: episode.sources });
       });
     });
-    function start(index, label) {
+    function start(index, label, fromStart) {
       if (!queue[index]) return closePlayer();
       var item = queue[index];
       var source = item.sources.filter(function (candidate) { return candidate.label === label; })[0] || item.sources[0];
       var after = queue[index + 1] || null;
       var saved = data.progress;
-      var from = saved && saved.season === item.season && saved.episode === item.episode ? saved.seconds : 0;
-      var spot = { season: item.season, episode: item.episode, from: from, after: after };
+      var from = !fromStart && saved && saved.season === item.season && saved.episode === item.episode ? saved.seconds : 0;
+      // Botões de episódio anterior e próximo.
+      var jump = function (offset) {
+        var target = queue[index + offset];
+        if (!target) return;
+        sendProgress(target.season, target.episode, 0);
+        start(index + offset, label, true);
+      };
+      var spot = { season: item.season, episode: item.episode, from: from, after: after, jump: jump, hasPrevious: index > 0 };
       play(data, source, item.name, after ? function () { start(index + 1, label); } : null, spot);
     }
     function select(season, chip) {
@@ -409,7 +416,10 @@
     clearTimeout(osdTimer);
     // Pausado, os botões ficam na tela.
     var paused = playing && byId("video").paused && byId("spinner").hidden;
-    if (!message && !paused) osdTimer = setTimeout(function () { byId("osd").hidden = true; }, OSD_MS);
+    if (!message && !paused) osdTimer = setTimeout(function () {
+      if (document.activeElement.closest("#controls")) document.activeElement.blur();
+      byId("osd").hidden = true;
+    }, OSD_MS);
   }
 
   function release() {
@@ -432,6 +442,8 @@
     byId("player").hidden = false;
     byId("title").textContent = title;
     byId("progress").hidden = isLive;
+    byId("previous").hidden = !(spot && spot.hasPrevious);
+    byId("next").hidden = !(spot && spot.after);
     byId("rewind").hidden = isLive;
     byId("forward").hidden = isLive;
     byId("clock").textContent = isLive ? "Ao vivo" : "";
@@ -547,8 +559,36 @@
   byId("rewind").onclick = function () { video.currentTime -= SEEK_SECONDS; };
   byId("forward").onclick = function () { video.currentTime += SEEK_SECONDS; };
 
+  function jump(offset) {
+    if (playing && playing.spot && playing.spot.jump) playing.spot.jump(offset);
+  }
+  byId("previous").onclick = function () { jump(-1); };
+  byId("next").onclick = function () { jump(1); };
+  // Controle remoto: seta para baixo entra nos botões, para cima sai.
+  function buttonKey(code) {
+    var active = document.activeElement;
+    if (!active.closest("#controls")) {
+      if (code !== KEY.down) return false;
+      osd(byId("message").textContent);
+      byId("toggle").focus();
+      return true;
+    }
+    if (code === KEY.up) active.blur();
+    else if (code === KEY.enter) active.click();
+    else if (code === KEY.left || code === KEY.right) {
+      var buttons = Array.prototype.filter.call(byId("controls").children, function (node) { return !node.hidden; });
+      var target = buttons[buttons.indexOf(active) + (code === KEY.left ? -1 : 1)];
+      if (target) target.focus();
+    } else if (code !== KEY.down) return false;
+    if (playing && !byId("message").textContent) osd("");
+    return true;
+  }
+
   function playerKey(code) {
     if (code === KEY.back || code === KEY.esc || code === KEY.stop) return closePlayer();
+    if (buttonKey(code)) return;
+    if (code === KEY.channelUp) return jump(1);
+    if (code === KEY.channelDown) return jump(-1);
     if (code === KEY.enter) togglePause();
     if (code === KEY.play) video.play();
     if (code === KEY.pause) video.pause();

@@ -33,6 +33,13 @@
       video.pause();
     }
     video.addEventListener("waiting", stalled);
+    // Só o usuário dá play durante a espera (a reserva sai dela antes): começa já, com o que chegou.
+    function skip() {
+      if (!filling) return;
+      buffering(false);
+      healthySince = Date.now();
+    }
+    video.addEventListener("play", skip);
     function close() {
       clearInterval(timer);
       if (player) player.destroy();
@@ -95,6 +102,7 @@
       clearTimeout(retryTimer);
       close();
       video.removeEventListener("waiting", stalled);
+      video.removeEventListener("play", skip);
       video.removeAttribute("data-buffering");
     };
   };
@@ -130,8 +138,11 @@
       }, TICK_MS);
     }
     video.addEventListener("waiting", hold);
+    // Play pedido pelo usuário durante a espera: começa já.
+    video.addEventListener("play", release);
     return function () {
       video.removeEventListener("waiting", hold);
+      video.removeEventListener("play", release);
       release();
     };
   };
