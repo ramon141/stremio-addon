@@ -23,22 +23,17 @@ export function readSaved(db: DatabaseSync, cards: Map<string, Card>): Saved {
   return { favorites: read(SavedList.Favorites), recent: read(SavedList.Recent).slice(0, RECENT_SIZE) };
 }
 
-/** Segundos negativos significam que terminou: não há o que continuar. */
+/** Um ponto por episódio. Segundos negativos significam que terminou: não há o que continuar. */
 export function markProgress(db: DatabaseSync, id: string, progress: Progress): void {
-  if (progress.seconds < 0) db.prepare("DELETE FROM progress WHERE id = ?").run(id);
-  else {
-    db.prepare("INSERT OR REPLACE INTO progress (id, season, episode, label, seconds) VALUES (?, ?, ?, ?, ?)").run(
-      id,
-      progress.season,
-      progress.episode,
-      progress.label,
-      progress.seconds,
-    );
-  }
+  const { season, episode, label, seconds } = progress;
+  if (seconds < 0) db.prepare("DELETE FROM watched WHERE id = ? AND season = ? AND episode = ?").run(id, season, episode);
+  // Regravar gera um rowid novo: o primeiro da lista é sempre o último assistido.
+  else db.prepare("INSERT OR REPLACE INTO watched (id, season, episode, label, seconds) VALUES (?, ?, ?, ?, ?)").run(id, season, episode, label, seconds);
 }
 
-export function readProgress(db: DatabaseSync, id: string): Progress | null {
-  const row = db.prepare("SELECT season, episode, label, seconds FROM progress WHERE id = ?").get(id);
-  if (!row) return null;
-  return { season: Number(row.season), episode: Number(row.episode), label: String(row.label), seconds: Number(row.seconds) };
+export function readProgress(db: DatabaseSync, id: string): Progress[] {
+  return db
+    .prepare("SELECT season, episode, label, seconds FROM watched WHERE id = ? ORDER BY rowid DESC")
+    .all(id)
+    .map((row) => ({ season: Number(row.season), episode: Number(row.episode), label: String(row.label), seconds: Number(row.seconds) }));
 }

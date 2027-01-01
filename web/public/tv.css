@@ -112,3 +112,5 @@ input:focus { box-shadow: 0 0 0 .35rem var(--signal); }
 #controls .resume, #controls .paused .pause { display: none; }
 #controls .paused .resume { display: inline; }
 #controls button:focus { box-shadow: 0 0 0 .3rem #fff; }
+/* Carregando: Continuar só aparece quando a reserva completa. */
+#spinner:not([hidden]) ~ #osd #toggle { display: none; }

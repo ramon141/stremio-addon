@@ -248,7 +248,7 @@ export function createApi(db: DatabaseSync) {
     const card = load().byId.get(id);
     if (!card) return null;
     if (id.startsWith(CHANNEL_ID_PREFIX)) {
-      return { ...card, ...NO_META, sources: channelSources(id), seasons: [], progress: null };
+      return { ...card, ...NO_META, sources: channelSources(id), seasons: [], progress: [] };
     }
     const rows = db
       .prepare(

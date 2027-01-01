@@ -75,8 +75,8 @@ export interface Detail extends Card {
   sources: PlaySource[];
   /** Séries */
   seasons: Season[];
-  /** Onde parou, em qualquer aparelho */
-  progress: Progress | null;
+  /** Onde parou em cada episódio, o último assistido primeiro; vale para todos os aparelhos */
+  progress: Progress[];
 }
 
 export interface Progress {

@@ -16,12 +16,15 @@ test("listas guardadas: mais recente primeiro, sem repetir, remove e ignora o qu
   assert.deepEqual(readSaved(db, cards).recent, []);
 });
 
-test("onde parou: guarda o último ponto e esquece quando termina", () => {
+test("onde parou: um ponto por episódio, o último assistido primeiro, e esquece o que terminou", () => {
   const db = openDatabase(":memory:");
-  const progress = { season: 1, episode: 3, label: "Dublado", seconds: 600 };
-  markProgress(db, "serie", { ...progress, seconds: 90 });
-  markProgress(db, "serie", progress);
-  assert.deepEqual(readProgress(db, "serie"), progress);
-  markProgress(db, "serie", { ...progress, seconds: -1 });
-  assert.equal(readProgress(db, "serie"), null);
+  const third = { season: 1, episode: 3, label: "Dublado", seconds: 600 };
+  const fourth = { ...third, episode: 4, seconds: 90 };
+  markProgress(db, "serie", third);
+  markProgress(db, "serie", fourth);
+  assert.deepEqual(readProgress(db, "serie"), [fourth, third]);
+  markProgress(db, "serie", third);
+  assert.deepEqual(readProgress(db, "serie"), [third, fourth]);
+  markProgress(db, "serie", { ...third, seconds: -1 });
+  assert.deepEqual(readProgress(db, "serie"), [fourth]);
 });

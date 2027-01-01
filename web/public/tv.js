@@ -325,7 +325,7 @@
       info.appendChild(actions);
       box.appendChild(backdrop);
       box.appendChild(top);
-      var resume = data.seasons.length ? null : data.progress;
+      var resume = data.seasons.length ? null : data.progress[0];
       if (resume && data.sources.length) {
         var previous = data.sources.filter(function (candidate) { return candidate.label === resume.label; })[0] || data.sources[0];
         actions.appendChild(button("pill on", "▶ Continuar (" + time(resume.seconds) + ")", function () {
@@ -348,6 +348,13 @@
     });
   }
 
+  function sameEpisode(first, second) {
+    return first.season === second.season && first.episode === second.episode;
+  }
+  function savedSeconds(progress, item) {
+    var found = progress.filter(function (entry) { return sameEpisode(entry, item); })[0];
+    return found ? found.seconds : 0;
+  }
   function showSeasons(box, data) {
     var chips = el("div", "wrap");
     var list = el("div", "wrap");
@@ -357,19 +364,19 @@
         queue.push({ name: data.name + " T" + season.season + " E" + episode.episode, season: season.season, episode: episode.episode, sources: episode.sources });
       });
     });
-    function start(index, label, fromStart) {
+    function start(index, label) {
       if (!queue[index]) return closePlayer();
       var item = queue[index];
       var source = item.sources.filter(function (candidate) { return candidate.label === label; })[0] || item.sources[0];
       var after = queue[index + 1] || null;
-      var saved = data.progress;
-      var from = !fromStart && saved && saved.season === item.season && saved.episode === item.episode ? saved.seconds : 0;
-      // Botões de episódio anterior e próximo.
+      var from = savedSeconds(data.progress, item);
+      // Botões de episódio anterior e próximo: guarda o ponto deste e retoma o do outro.
       var jump = function (offset) {
         var target = queue[index + offset];
         if (!target) return;
-        sendProgress(target.season, target.episode, 0);
-        start(index + offset, label, true);
+        saveProgress(false);
+        sendProgress(target.season, target.episode, savedSeconds(data.progress, target));
+        start(index + offset, label);
       };
       var spot = { season: item.season, episode: item.episode, from: from, after: after, jump: jump, hasPrevious: index > 0 };
       play(data, source, item.name, after ? function () { start(index + 1, label); } : null, spot);
@@ -394,7 +401,7 @@
     });
     box.appendChild(chips);
     box.appendChild(list);
-    var saved = data.progress;
+    var saved = data.progress[0];
     var current = 0;
     var index = -1;
     data.seasons.forEach(function (season, position) { if (saved && season.season === saved.season) current = position; });
@@ -437,7 +444,7 @@
     if (!playing) lastFocus = document.activeElement;
     keep(RECENT, data);
     release();
-    playing = { id: data.id, label: source.label, spot: spot, sent: spot ? spot.from : 0, live: isLive, next: next, changed: Boolean(playing && playing.changed), opener: playing ? playing.opener : lastFocus };
+    playing = { id: data.id, progress: data.progress, label: source.label, spot: spot, sent: spot ? spot.from : 0, live: isLive, next: next, changed: Boolean(playing && playing.changed), opener: playing ? playing.opener : lastFocus };
     document.activeElement.blur();
     byId("player").hidden = false;
     byId("title").textContent = title;
@@ -471,10 +478,20 @@
     osd("O vídeo não chegou. O provedor pode estar recusando ou outro aparelho está usando a assinatura. Aperte voltar.");
   }
 
+  // Um envio depois do outro, para o servidor receber na ordem.
+  var saving = Promise.resolve();
   function sendProgress(season, episode, seconds) {
     var query = "id=" + encodeURIComponent(playing.id) + "&season=" + season + "&episode=" + episode + "&label=" + encodeURIComponent(playing.label) + "&seconds=" + seconds;
     playing.changed = true;
-    fetch("/api/progress?" + query, { method: "POST", credentials: "same-origin" }).catch(function () {});
+    saving = saving.then(function () {
+      return fetch("/api/progress?" + query, { method: "POST", credentials: "same-origin" });
+    }).catch(function () {});
+    // A cópia desta tela acompanha, para os botões de episódio saberem os pontos novos.
+    var spot = { season: season, episode: episode };
+    for (var position = playing.progress.length - 1; position >= 0; position--) {
+      if (sameEpisode(playing.progress[position], spot)) playing.progress.splice(position, 1);
+    }
+    if (seconds >= 0) playing.progress.unshift({ season: season, episode: episode, label: playing.label, seconds: seconds });
   }
   // Guarda onde parou. Perto do fim, o ponto passa a ser o próximo episódio.
   function saveProgress(finished) {
@@ -482,8 +499,9 @@
     if (!playing || playing.live || !video.duration) return;
     var spot = playing.spot;
     if (finished || video.duration - video.currentTime < END_SECONDS) {
-      if (spot.after) return sendProgress(spot.after.season, spot.after.episode, 0);
-      return sendProgress(spot.season, spot.episode, -1);
+      sendProgress(spot.season, spot.episode, -1);
+      if (spot.after) sendProgress(spot.after.season, spot.after.episode, savedSeconds(playing.progress, spot.after));
+      return;
     }
     if (video.currentTime < MIN_SECONDS) return;
     playing.sent = video.currentTime;
@@ -498,7 +516,9 @@
     byId("player").hidden = true;
     if (!ended) return;
     // Redesenha a tela do título para o botão Continuar aparecer com o ponto novo.
-    if (ended.changed && !byId("detail").hidden) return openDetail(ended.id, true);
+    if (ended.changed && !byId("detail").hidden) {
+      return saving.then(function () { if (!playing && !byId("detail").hidden) openDetail(ended.id, true); });
+    }
     if (ended.opener) ended.opener.focus();
   }
 
@@ -540,7 +560,12 @@
     closePlayer();
   };
 
+  // Enquanto carrega, não dá para furar a espera.
+  function loading() {
+    return !byId("spinner").hidden;
+  }
   function togglePause() {
+    if (loading()) return;
     if (video.paused) video.play(); else video.pause();
   }
   // O botão mostra a próxima ação: pausar enquanto toca, continuar quando está pausado.
@@ -570,13 +595,13 @@
     if (!active.closest("#controls")) {
       if (code !== KEY.down) return false;
       osd(byId("message").textContent);
-      byId("toggle").focus();
+      (loading() ? byId("leave") : byId("toggle")).focus();
       return true;
     }
     if (code === KEY.up) active.blur();
     else if (code === KEY.enter) active.click();
     else if (code === KEY.left || code === KEY.right) {
-      var buttons = Array.prototype.filter.call(byId("controls").children, function (node) { return !node.hidden; });
+      var buttons = Array.prototype.filter.call(byId("controls").children, function (node) { return node.getClientRects().length; });
       var target = buttons[buttons.indexOf(active) + (code === KEY.left ? -1 : 1)];
       if (target) target.focus();
     } else if (code !== KEY.down) return false;
@@ -590,7 +615,7 @@
     if (code === KEY.channelUp) return jump(1);
     if (code === KEY.channelDown) return jump(-1);
     if (code === KEY.enter) togglePause();
-    if (code === KEY.play) video.play();
+    if (code === KEY.play && !loading()) video.play();
     if (code === KEY.pause) video.pause();
     if (!playing.live && (code === KEY.right || code === KEY.forward)) video.currentTime += SEEK_SECONDS;
     if (!playing.live && (code === KEY.left || code === KEY.rewind)) video.currentTime -= SEEK_SECONDS;

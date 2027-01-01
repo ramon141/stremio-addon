@@ -27,13 +27,18 @@ export function openDatabase(path = databasePath()): DatabaseSync {
       logo TEXT, quality TEXT NOT NULL, url TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS tmdb_ids (type TEXT NOT NULL, tmdb_id INTEGER NOT NULL, imdb_id TEXT, PRIMARY KEY (type, tmdb_id));
-    CREATE TABLE IF NOT EXISTS progress (
-      id TEXT PRIMARY KEY, season INTEGER NOT NULL, episode INTEGER NOT NULL, label TEXT NOT NULL, seconds INTEGER NOT NULL
+    CREATE TABLE IF NOT EXISTS watched (
+      id TEXT NOT NULL, season INTEGER NOT NULL, episode INTEGER NOT NULL, label TEXT NOT NULL, seconds INTEGER NOT NULL,
+      PRIMARY KEY (id, season, episode)
     );
     CREATE TABLE IF NOT EXISTS saved (list TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (list, id));
     CREATE INDEX IF NOT EXISTS channels_id ON channels (id);
     CREATE INDEX IF NOT EXISTS titles_imdb ON titles (imdb_id);
     CREATE INDEX IF NOT EXISTS streams_key ON streams (key, season, episode);
   `);
+  // Banco com um ponto só por título: passa para um ponto por episódio.
+  if (db.prepare("PRAGMA table_info(progress)").all().length) {
+    db.exec("BEGIN; INSERT OR IGNORE INTO watched SELECT id, season, episode, label, seconds FROM progress; DROP TABLE progress; COMMIT;");
+  }
   return db;
 }
