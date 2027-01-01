@@ -407,7 +407,9 @@
     byId("message").textContent = message || "";
     byId("osd").hidden = false;
     clearTimeout(osdTimer);
-    if (!message) osdTimer = setTimeout(function () { byId("osd").hidden = true; }, OSD_MS);
+    // Pausado, os botões ficam na tela.
+    var paused = playing && byId("video").paused && byId("spinner").hidden;
+    if (!message && !paused) osdTimer = setTimeout(function () { byId("osd").hidden = true; }, OSD_MS);
   }
 
   function release() {
@@ -430,6 +432,8 @@
     byId("player").hidden = false;
     byId("title").textContent = title;
     byId("progress").hidden = isLive;
+    byId("rewind").hidden = isLive;
+    byId("forward").hidden = isLive;
     byId("clock").textContent = isLive ? "Ao vivo" : "";
     byId("spinner").hidden = false;
     osd("Carregando...");
@@ -524,9 +528,28 @@
     closePlayer();
   };
 
+  function togglePause() {
+    if (video.paused) video.play(); else video.pause();
+  }
+  // O botão mostra a próxima ação: pausar enquanto toca, continuar quando está pausado.
+  function showPaused(paused) {
+    byId("toggle").className = paused ? "paused" : "";
+    byId("toggle").querySelector("span").textContent = paused ? "Continuar" : "Pausar";
+    if (playing && !byId("message").textContent) osd("");
+  }
+  video.onplay = function () { showPaused(false); };
+  video.onpause = function () { showPaused(true); };
+  // Mouse e toque: mexer mostra os botões, clicar na imagem pausa.
+  byId("player").onmousemove = function () { if (playing && !byId("message").textContent) osd(""); };
+  video.onclick = togglePause;
+  byId("toggle").onclick = togglePause;
+  byId("leave").onclick = closePlayer;
+  byId("rewind").onclick = function () { video.currentTime -= SEEK_SECONDS; };
+  byId("forward").onclick = function () { video.currentTime += SEEK_SECONDS; };
+
   function playerKey(code) {
     if (code === KEY.back || code === KEY.esc || code === KEY.stop) return closePlayer();
-    if (code === KEY.enter) { if (video.paused) video.play(); else video.pause(); }
+    if (code === KEY.enter) togglePause();
     if (code === KEY.play) video.play();
     if (code === KEY.pause) video.pause();
     if (!playing.live && (code === KEY.right || code === KEY.forward)) video.currentTime += SEEK_SECONDS;

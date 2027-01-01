@@ -104,3 +104,10 @@ input:focus { box-shadow: 0 0 0 .35rem var(--signal); }
 @keyframes rise { from { opacity: 0; transform: translateY(2rem); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes blink { 50% { opacity: .35; } }
+
+#controls { display: flex; justify-content: center; margin-top: .6rem; }
+#controls button { display: flex; align-items: center; margin: 0 .6rem; padding: .7rem 1.6rem; border-radius: 3rem; background: #39435f; font-size: 1.2rem; cursor: pointer; }
+#controls #toggle { background: var(--signal); }
+#controls svg { width: 1.5rem; height: 1.5rem; margin-right: .6rem; fill: currentColor; }
+#controls .resume, #controls .paused .pause { display: none; }
+#controls .paused .resume { display: inline; }
