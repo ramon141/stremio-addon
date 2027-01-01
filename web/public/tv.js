@@ -11,6 +11,10 @@
   ];
   var SEEK_SECONDS = 30;
   var CHOOSE_MS = 350;
+  var SAVE_EVERY_SECONDS = 10;
+  // Abaixo disso ainda não começou; faltando menos que o final, já terminou.
+  var MIN_SECONDS = 30;
+  var END_SECONDS = 60;
   var OSD_MS = 5000;
   var STALL_MS = 40000;
   var RECENT = "recent";
@@ -292,8 +296,8 @@
     input.focus();
   }
 
-  function openDetail(id) {
-    lastFocus = document.activeElement;
+  function openDetail(id, refreshing) {
+    if (!refreshing) lastFocus = document.activeElement;
     var box = byId("detail");
     box.textContent = "Carregando...";
     box.hidden = false;
@@ -321,8 +325,16 @@
       info.appendChild(actions);
       box.appendChild(backdrop);
       box.appendChild(top);
+      var resume = data.seasons.length ? null : data.progress;
+      if (resume && data.sources.length) {
+        var previous = data.sources.filter(function (candidate) { return candidate.label === resume.label; })[0] || data.sources[0];
+        actions.appendChild(button("pill on", "▶ Continuar (" + time(resume.seconds) + ")", function () {
+          play(data, previous, data.name, null, { season: 0, episode: 0, from: resume.seconds });
+        }));
+      }
       data.sources.forEach(function (source) {
-        actions.appendChild(button("pill", "▶ " + source.label, function () { play(data, source, data.name, null); }));
+        var text = resume ? "Do início (" + source.label + ")" : "▶ " + source.label;
+        actions.appendChild(button("pill", text, function () { play(data, source, data.name, null, { season: 0, episode: 0, from: 0 }); }));
       });
       var favorite = listButton(data);
       actions.appendChild(favorite);
@@ -342,14 +354,18 @@
     var queue = [];
     data.seasons.forEach(function (season) {
       season.episodes.forEach(function (episode) {
-        queue.push({ name: data.name + " T" + season.season + " E" + episode.episode, sources: episode.sources });
+        queue.push({ name: data.name + " T" + season.season + " E" + episode.episode, season: season.season, episode: episode.episode, sources: episode.sources });
       });
     });
     function start(index, label) {
       if (!queue[index]) return closePlayer();
       var item = queue[index];
       var source = item.sources.filter(function (candidate) { return candidate.label === label; })[0] || item.sources[0];
-      play(data, source, item.name, queue[index + 1] ? function () { start(index + 1, label); } : null);
+      var after = queue[index + 1] || null;
+      var saved = data.progress;
+      var from = saved && saved.season === item.season && saved.episode === item.episode ? saved.seconds : 0;
+      var spot = { season: item.season, episode: item.episode, from: from, after: after };
+      play(data, source, item.name, after ? function () { start(index + 1, label); } : null, spot);
     }
     function select(season, chip) {
       Array.prototype.forEach.call(chips.children, function (node) { node.className = "pill"; });
@@ -371,10 +387,17 @@
     });
     box.appendChild(chips);
     box.appendChild(list);
-    select(data.seasons[0], chips.children[0]);
-    var firstSeason = data.seasons[0];
-    var watch = button("pill on", "▶ Assistir T" + firstSeason.season + ":E" + firstSeason.episodes[0].episode, function () {
-      start(0, firstSeason.episodes[0].sources[0].label);
+    var saved = data.progress;
+    var current = 0;
+    var index = -1;
+    data.seasons.forEach(function (season, position) { if (saved && season.season === saved.season) current = position; });
+    queue.forEach(function (item, position) { if (saved && item.season === saved.season && item.episode === saved.episode) index = position; });
+    select(data.seasons[current], chips.children[current]);
+    var first = queue[Math.max(index, 0)];
+    var code = "T" + first.season + ":E" + first.episode;
+    var text = index < 0 ? "▶ Assistir " + code : "▶ Continuar " + code + (saved.seconds ? " (" + time(saved.seconds) + ")" : "");
+    var watch = button("pill on", text, function () {
+      start(Math.max(index, 0), index < 0 ? first.sources[0].label : saved.label);
     });
     var actions = box.querySelector(".info .wrap");
     actions.insertBefore(watch, actions.firstChild);
@@ -395,13 +418,14 @@
     video.load();
   }
 
-  function play(data, source, title, next) {
+  // spot: episódio e segundo de onde começar (canais não têm).
+  function play(data, source, title, next, spot) {
     var video = byId("video");
     var isLive = data.kind === "channel";
     if (!playing) lastFocus = document.activeElement;
     keep(RECENT, data);
     release();
-    playing = { key: "tv:" + title, live: isLive, next: next, opener: playing ? playing.opener : lastFocus };
+    playing = { id: data.id, label: source.label, spot: spot, sent: spot ? spot.from : 0, live: isLive, next: next, changed: Boolean(playing && playing.changed), opener: playing ? playing.opener : lastFocus };
     document.activeElement.blur();
     byId("player").hidden = false;
     byId("title").textContent = title;
@@ -431,12 +455,35 @@
     osd("O vídeo não chegou. O provedor pode estar recusando ou outro aparelho está usando a assinatura. Aperte voltar.");
   }
 
+  function sendProgress(season, episode, seconds) {
+    var query = "id=" + encodeURIComponent(playing.id) + "&season=" + season + "&episode=" + episode + "&label=" + encodeURIComponent(playing.label) + "&seconds=" + seconds;
+    playing.changed = true;
+    fetch("/api/progress?" + query, { method: "POST", credentials: "same-origin" }).catch(function () {});
+  }
+  // Guarda onde parou. Perto do fim, o ponto passa a ser o próximo episódio.
+  function saveProgress(finished) {
+    var video = byId("video");
+    if (!playing || playing.live || !video.duration) return;
+    var spot = playing.spot;
+    if (finished || video.duration - video.currentTime < END_SECONDS) {
+      if (spot.after) return sendProgress(spot.after.season, spot.after.episode, 0);
+      return sendProgress(spot.season, spot.episode, -1);
+    }
+    if (video.currentTime < MIN_SECONDS) return;
+    playing.sent = video.currentTime;
+    sendProgress(spot.season, spot.episode, Math.floor(video.currentTime));
+  }
+
   function closePlayer() {
-    var opener = playing && playing.opener;
+    saveProgress(false);
+    var ended = playing;
     playing = null;
     release();
     byId("player").hidden = true;
-    if (opener) opener.focus();
+    if (!ended) return;
+    // Redesenha a tela do título para o botão Continuar aparecer com o ponto novo.
+    if (ended.changed && !byId("detail").hidden) return openDetail(ended.id, true);
+    if (ended.opener) ended.opener.focus();
   }
 
   var video = byId("video");
@@ -460,19 +507,21 @@
   }
   video.onerror = function () { if (playing && video.getAttribute("src")) fail(); };
   video.onloadedmetadata = function () {
-    var saved = Number(localStorage.getItem(playing.key));
-    if (!playing.live && saved && saved < video.duration - 60) video.currentTime = saved;
+    var from = playing.live ? 0 : playing.spot.from;
+    if (from && from < video.duration - END_SECONDS) video.currentTime = from;
   };
   video.ontimeupdate = function () {
     if (!playing || playing.live || !video.duration) return;
     byId("progress").firstChild.style.width = (100 * video.currentTime / video.duration) + "%";
     byId("clock").textContent = time(video.currentTime) + " de " + time(video.duration);
-    if (video.currentTime > 30) localStorage.setItem(playing.key, String(Math.floor(video.currentTime)));
+    if (Math.abs(video.currentTime - playing.sent) >= SAVE_EVERY_SECONDS) saveProgress(false);
   };
   video.onended = function () {
     if (playing.live) return fail();
-    localStorage.removeItem(playing.key);
-    if (playing.next) playing.next(); else closePlayer();
+    saveProgress(true);
+    if (playing.next) return playing.next();
+    playing.live = true;
+    closePlayer();
   };
 
   function playerKey(code) {

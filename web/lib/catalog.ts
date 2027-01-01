@@ -7,6 +7,7 @@ export const ApiRoute = {
   Browse: "/api/browse", // GET ?kind&category&search&skip -> Browse
   Detail: "/api/detail", // GET ?id -> Detail
   Saved: "/api/saved", // GET -> Saved; POST ?list&id&on=1|0 -> Saved
+  Progress: "/api/progress", // POST ?id&season&episode&label&seconds
 } as const;
 export const SavedList = { Favorites: "favorites", Recent: "recent" } as const;
 export type SavedList = (typeof SavedList)[keyof typeof SavedList];
@@ -74,4 +75,14 @@ export interface Detail extends Card {
   sources: PlaySource[];
   /** Séries */
   seasons: Season[];
+  /** Onde parou, em qualquer aparelho */
+  progress: Progress | null;
+}
+
+export interface Progress {
+  /** 0 em filmes */
+  season: number;
+  episode: number;
+  label: string;
+  seconds: number;
 }

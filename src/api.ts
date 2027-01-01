@@ -15,7 +15,7 @@ import {
   type Season,
 } from "../web/lib/catalog.ts";
 import { ApiUrl, CHANNEL_ID_PREFIX, FIRST_CHANNEL_CATEGORIES, Language, REQUEST_TIMEOUT_MS } from "./constants.ts";
-import { isSavedList, markSaved, readSaved } from "./saved.ts";
+import { isSavedList, markProgress, markSaved, readProgress, readSaved } from "./saved.ts";
 import { compact, matchCards, searchTmdb, type TmdbMatch } from "./tmdb-search.ts";
 
 const ROW_SIZE = 20;
@@ -248,7 +248,7 @@ export function createApi(db: DatabaseSync) {
     const card = load().byId.get(id);
     if (!card) return null;
     if (id.startsWith(CHANNEL_ID_PREFIX)) {
-      return { ...card, ...NO_META, sources: channelSources(id), seasons: [] };
+      return { ...card, ...NO_META, sources: channelSources(id), seasons: [], progress: null };
     }
     const rows = db
       .prepare(
@@ -270,7 +270,7 @@ export function createApi(db: DatabaseSync) {
       }
       addSource(episode.sources, Number(row.row), String(row.language));
     }
-    return { ...card, ...(await meta(card)), sources, seasons };
+    return { ...card, ...(await meta(card)), sources, seasons, progress: readProgress(db, id) };
   }
 
   function send(response: ServerResponse, status: number, body: object): void {
@@ -288,7 +288,21 @@ export function createApi(db: DatabaseSync) {
     send(response, 200, readSaved(db, load().byId));
   }
 
+  function progress(response: ServerResponse, method: string | undefined, query: URLSearchParams): void {
+    const id = query.get("id");
+    const seconds = Math.trunc(Number(query.get("seconds")));
+    if (method !== "POST" || !id || !Number.isFinite(seconds)) return send(response, 400, { error: "Pedido inválido." });
+    markProgress(db, id, {
+      season: Number(query.get("season")) || 0,
+      episode: Number(query.get("episode")) || 0,
+      label: query.get("label") ?? "",
+      seconds,
+    });
+    send(response, 200, {});
+  }
+
   async function respond(request: IncomingMessage, response: ServerResponse, path: string, query: URLSearchParams): Promise<void> {
+    if (path === ApiRoute.Progress) return progress(response, request.method, query);
     if (path === ApiRoute.Saved) return saved(response, request.method, query);
     if (path === ApiRoute.Home) return send(response, 200, await home());
     if (path === ApiRoute.Browse) return send(response, 200, await browse(query));

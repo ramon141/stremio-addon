@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { SavedList, type Card, type Saved } from "../web/lib/catalog.ts";
+import { SavedList, type Card, type Progress, type Saved } from "../web/lib/catalog.ts";
 
 const RECENT_SIZE = 30;
 
@@ -21,4 +21,24 @@ export function readSaved(db: DatabaseSync, cards: Map<string, Card>): Saved {
       .all(list)
       .flatMap((row) => cards.get(String(row.id)) ?? []);
   return { favorites: read(SavedList.Favorites), recent: read(SavedList.Recent).slice(0, RECENT_SIZE) };
+}
+
+/** Segundos negativos significam que terminou: não há o que continuar. */
+export function markProgress(db: DatabaseSync, id: string, progress: Progress): void {
+  if (progress.seconds < 0) db.prepare("DELETE FROM progress WHERE id = ?").run(id);
+  else {
+    db.prepare("INSERT OR REPLACE INTO progress (id, season, episode, label, seconds) VALUES (?, ?, ?, ?, ?)").run(
+      id,
+      progress.season,
+      progress.episode,
+      progress.label,
+      progress.seconds,
+    );
+  }
+}
+
+export function readProgress(db: DatabaseSync, id: string): Progress | null {
+  const row = db.prepare("SELECT season, episode, label, seconds FROM progress WHERE id = ?").get(id);
+  if (!row) return null;
+  return { season: Number(row.season), episode: Number(row.episode), label: String(row.label), seconds: Number(row.seconds) };
 }
